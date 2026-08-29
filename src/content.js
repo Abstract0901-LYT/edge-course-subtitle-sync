@@ -8,6 +8,7 @@
   const KALTURA_ATTACHMENT_PATH = "/attachment_attachmentasset/action/serve/";
   const ENGLISH_LANGUAGE = "en";
   const CHINESE_SUBTITLE_LEAD_MS = 500;
+  const CHINESE_SUBTITLE_TRAIL_MS = 500;
   const TIMELINE_OVERRUN_TOLERANCE_MS = 2 * 60 * 1000;
   const TRANSLATION_STATUS_LABELS = {
     idle: "等待 AI 译文",
@@ -271,11 +272,21 @@
 
   function getEffectiveSegmentStartMs(segments, index) {
     const segment = segments[index];
-    const previousEndMs = index > 0 ? segments[index - 1].endMs : 0;
-    return Math.max(
-      0,
-      segment.startMs - CHINESE_SUBTITLE_LEAD_MS,
-      previousEndMs
+    return Math.max(0, segment.startMs - CHINESE_SUBTITLE_LEAD_MS);
+  }
+
+  function getEffectiveSegmentEndMs(segments, index) {
+    const segment = segments[index];
+    const extendedEndMs = segment.endMs + CHINESE_SUBTITLE_TRAIL_MS;
+    const nextIndex = index + 1;
+
+    if (nextIndex >= segments.length) {
+      return extendedEndMs;
+    }
+
+    return Math.min(
+      extendedEndMs,
+      getEffectiveSegmentStartMs(segments, nextIndex)
     );
   }
 
@@ -310,7 +321,8 @@
     }
 
     const candidate = segments[candidateIndex];
-    return timeMs <= candidate.endMs ? candidate : null;
+    const effectiveEndMs = getEffectiveSegmentEndMs(segments, candidateIndex);
+    return timeMs <= effectiveEndMs ? candidate : null;
   }
 
   function getNextImportedBoundaryMs(timeMs) {
@@ -320,8 +332,11 @@
     }
 
     const candidateIndex = findLastStartedSegmentIndex(segments, timeMs);
-    if (candidateIndex >= 0 && timeMs <= segments[candidateIndex].endMs) {
-      return segments[candidateIndex].endMs + 1;
+    if (candidateIndex >= 0) {
+      const effectiveEndMs = getEffectiveSegmentEndMs(segments, candidateIndex);
+      if (timeMs <= effectiveEndMs) {
+        return effectiveEndMs + 1;
+      }
     }
 
     const nextIndex = candidateIndex + 1;
