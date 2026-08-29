@@ -84,12 +84,64 @@ header p,
 .control-card,
 .cache-card,
 .model-card,
-.task-card {
+.task-card,
+.current-recording-card {
   overflow: hidden;
   border: 1px solid #dce4f3;
   border-radius: 15px;
   background: rgb(255 255 255 / 90%);
   box-shadow: 0 9px 28px rgb(46 63 101 / 8%);
+}
+
+.current-recording-card {
+  display: grid;
+  gap: 11px;
+  padding: 14px;
+}
+
+.recording-heading-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.recording-course {
+  display: block;
+  margin-bottom: 3px;
+  color: #315cdf;
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.current-recording-card h2 {
+  font-size: 14px;
+}
+
+.recording-select-label {
+  color: #68748b;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+#recording-select,
+#popup-course-select {
+  width: 100%;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid #cdd8ef;
+  border-radius: 10px;
+  background: #fff;
+  color: #253a70;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.recording-progress {
+  color: #5e6c84;
+  font-size: 11px;
+  line-height: 1.45;
 }
 
 .switch-row {

@@ -78,6 +78,7 @@
   let importedSubtitleProject = null;
   let importedSubtitleLoadError = null;
   let importedSubtitleLoadPromise = null;
+  let importedSubtitleReloadRequested = false;
   let lastAttachmentFingerprint = "";
   let settings = { ...DEFAULT_SETTINGS };
   const observedTrackLists = new WeakSet();
@@ -424,13 +425,21 @@
     }, Math.min(delayMs, 60 * 1000));
   }
 
-  async function loadImportedSubtitles() {
+  async function loadImportedSubtitles({ force = false } = {}) {
     if (importedSubtitleLoadPromise) {
+      if (force) {
+        importedSubtitleReloadRequested = true;
+      }
       return importedSubtitleLoadPromise;
     }
 
     importedSubtitleLoadPromise = chrome.runtime.sendMessage({
-      type: "ECST_GET_IMPORTED_SUBTITLES"
+      type: "ECST_GET_IMPORTED_SUBTITLES",
+      context: {
+        title: document.title,
+        url: location.href,
+        durationMs: Number(activeVideo?.duration) * 1000 || 0
+      }
     }).then((response) => {
       if (!response?.ok) {
         throw new Error(response?.error || "后台没有返回已导入译文");
@@ -445,6 +454,10 @@
       importedSubtitleLoadPromise = null;
       currentImportedSegmentKey = "";
       renderActiveCues();
+      if (importedSubtitleReloadRequested) {
+        importedSubtitleReloadRequested = false;
+        void loadImportedSubtitles();
+      }
     });
 
     return importedSubtitleLoadPromise;
@@ -599,7 +612,7 @@
     }
 
     if (changes.ecstTranslationProjectEpoch) {
-      void loadImportedSubtitles();
+      void loadImportedSubtitles({ force: true });
     }
 
     let changed = false;

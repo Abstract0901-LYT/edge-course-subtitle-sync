@@ -19,14 +19,60 @@
         <div>
           <p class="eyebrow">Edge Course Subtitle Sync</p>
           <h1>设置</h1>
-          <p>调整双语字幕外观，并集中使用字幕任务与本地模型实验工具。</p>
+          <p>管理课程与录像，处理字幕任务，并调整双语字幕外观。</p>
         </div>
         <nav class="settings-nav" aria-label="设置页面导航">
+          <a href="#course-management">课程与录像</a>
           <a href="#subtitle-appearance">字幕外观</a>
-          <a href="#ai-task-tools">AI 字幕任务</a>
+          <a href="#ai-task-tools">录像字幕任务</a>
           <a href="#local-model-tools">本地模型</a>
         </nav>
       </header>
+
+      <section id="course-management" class="settings-section" aria-labelledby="course-management-heading">
+        <div class="settings-section-intro">
+          <p class="step-label">项目管理</p>
+          <h2 id="course-management-heading">课程与录像</h2>
+          <p>课程用于整理项目；每段录像独立保存时间轴、任务包和译文。</p>
+        </div>
+
+        <section class="card course-manager-card">
+          <div class="course-manager-toolbar">
+            <label for="course-select">
+              <span>当前课程</span>
+              <select id="course-select"></select>
+            </label>
+            <button id="new-course-button" class="secondary-button" type="button">新建课程</button>
+            <button id="delete-course-button" class="danger-button" type="button">删除课程</button>
+          </div>
+
+          <div class="course-fields">
+            <label>
+              <span>课程名称</span>
+              <input id="course-name-input" type="text" maxlength="100" placeholder="例如：EEE6407 光纤通信" />
+            </label>
+            <label>
+              <span>课程代码</span>
+              <input id="course-code-input" type="text" maxlength="40" placeholder="可选" />
+            </label>
+            <label>
+              <span>学期</span>
+              <input id="course-term-input" type="text" maxlength="40" placeholder="可选" />
+            </label>
+            <button id="save-course-button" class="primary-button" type="button">保存课程信息</button>
+          </div>
+
+          <div class="recording-list-heading">
+            <div>
+              <h3>课程录像</h3>
+              <p id="course-recording-count">0 段录像</p>
+            </div>
+            <button id="new-recording-button" class="primary-button" type="button">添加录像</button>
+          </div>
+          <div id="recording-list" class="recording-manager-list"></div>
+          <p id="course-manager-status" class="status-message" aria-live="polite"></p>
+        </section>
+      </section>
 
       <section id="subtitle-appearance" class="card settings-card appearance-card" aria-labelledby="appearance-heading">
         <div class="section-heading">
@@ -95,31 +141,56 @@
       <section id="ai-task-tools" class="settings-section" aria-labelledby="ai-task-heading">
         <div class="settings-section-intro">
           <p class="step-label">工具</p>
-          <h2 id="ai-task-heading">AI 字幕任务</h2>
-          <p>保留原有任务页功能，用于从官网时间戳生成纯翻译任务包。</p>
+          <h2 id="ai-task-heading">录像字幕任务</h2>
+          <p>为当前录像读取官网时间戳、生成翻译任务包，并导入 AI 中文结果。</p>
         </div>
 
       <section class="card source-card" aria-labelledby="source-heading">
         <div class="section-heading">
           <div>
-            <p class="step-label">第一步</p>
-            <h2 id="source-heading">获取官网字幕</h2>
+            <p class="step-label">当前目标</p>
+            <h2 id="source-heading">准备录像字幕</h2>
           </div>
           <span id="source-state" class="state-badge" data-state="idle">等待获取</span>
         </div>
 
+        <div class="task-target-grid">
+          <label>
+            <span>录像名称</span>
+            <input id="recording-title-input" type="text" maxlength="140" placeholder="例如：Lecture 01" />
+          </label>
+          <label>
+            <span>分包数量</span>
+            <select id="task-batch-count" disabled>
+              <option value="1">1 包</option>
+              <option value="2">2 包</option>
+              <option value="3">3 包</option>
+              <option value="4">4 包</option>
+              <option value="5">5 包</option>
+              <option value="6">6 包</option>
+              <option value="7">7 包</option>
+              <option value="8">8 包</option>
+              <option value="9">9 包</option>
+              <option value="10">10 包</option>
+            </select>
+          </label>
+        </div>
+
         <p id="source-message" class="status-message" aria-live="polite">
-          请先在课程页面打开官网的转录文件下载区域，然后点击自动获取。
+          点击“添加录像”创建新录像，或从上方列表打开已有录像。
         </p>
 
         <div class="button-row">
           <button id="auto-fetch-button" class="primary-button" type="button">
-            自动获取并生成任务
+            自动获取官网 JSON
           </button>
           <label class="secondary-button file-button">
             手动选择官网 JSON
             <input id="manual-file-input" type="file" accept="application/json,.json" />
           </label>
+          <button id="generate-task-button" class="primary-button" type="button" disabled>
+            生成并保存任务包
+          </button>
         </div>
 
         <p class="privacy-note">
@@ -130,8 +201,8 @@
       <section id="result-card" class="card result-card" aria-labelledby="result-heading" hidden>
         <div class="section-heading">
           <div>
-            <p class="step-label">第二步</p>
-            <h2 id="result-heading">下载翻译任务包</h2>
+            <p class="step-label">任务与译文</p>
+            <h2 id="result-heading">翻译任务包</h2>
           </div>
           <span id="batch-count" class="state-badge" data-state="ready">0 包</span>
         </div>
@@ -139,16 +210,26 @@
         <dl id="source-summary" class="source-summary"></dl>
         <div id="batch-list" class="batch-list"></div>
 
+        <div class="task-result-actions">
+          <label class="secondary-button file-button">
+            导入 AI 翻译结果
+            <input id="translation-result-input" type="file" accept="application/json,.json" multiple />
+          </label>
+          <button id="save-recording-title-button" class="secondary-button" type="button">
+            保存录像名称
+          </button>
+          <button id="delete-recording-button" class="danger-button" type="button">
+            删除当前录像
+          </button>
+        </div>
+        <p id="translation-import-status" class="status-message" aria-live="polite"></p>
+
         <div class="instruction-box">
           <strong>交给 AI 时只需发送：</strong>
           <code>请严格执行这个任务包，只返回符合 outputContract 的 JSON 文件。</code>
         </div>
       </section>
 
-      <section class="card note-card">
-        <h2>译文在哪里导入？</h2>
-        <p>任务包下载后交给 AI 翻译；生成的中文结果仍在插件弹窗中导入和管理。</p>
-      </section>
       </section>
 
       <section id="local-model-tools" class="settings-section" aria-labelledby="local-model-heading">
@@ -219,6 +300,13 @@
           <summary>查看诊断信息</summary>
           <pre id="diagnostics-log">等待模型操作……</pre>
         </details>
+
+        <section class="note-card cache-settings-card">
+          <h2>本次会话译文缓存</h2>
+          <p><span id="cache-count">—</span> 条字幕缓存会在关闭 Edge 后自动清空，模型文件不会被删除。</p>
+          <button id="clear-cache-button" class="danger-button" type="button">清除译文缓存</button>
+          <p id="cache-status" class="status-message" aria-live="polite"></p>
+        </section>
       </section>
     </main>
 

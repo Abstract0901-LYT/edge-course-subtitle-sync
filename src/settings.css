@@ -74,10 +74,213 @@ body {
 
 .settings-card,
 .settings-section,
+#course-management,
 #subtitle-appearance,
 #ai-task-tools,
 #local-model-tools {
   scroll-margin-top: 20px;
+}
+
+.course-manager-card {
+  display: grid;
+  gap: 20px;
+}
+
+.course-manager-toolbar,
+.course-fields,
+.task-target-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.course-manager-toolbar {
+  grid-template-columns: minmax(260px, 1fr) auto auto;
+  align-items: end;
+}
+
+.course-manager-toolbar label,
+.course-fields label,
+.task-target-grid label {
+  display: grid;
+  gap: 7px;
+  color: #526079;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.course-manager-toolbar select,
+.course-fields input,
+.task-target-grid input,
+.task-target-grid select {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid #ccd7ec;
+  border-radius: 11px;
+  background: #fff;
+  color: #243552;
+  font: inherit;
+}
+
+.course-fields {
+  align-items: end;
+  padding: 16px;
+  border-radius: 14px;
+  background: #f6f8fc;
+}
+
+.course-fields {
+  grid-template-columns: 1.4fr 0.8fr 0.8fr auto;
+}
+
+.danger-button {
+  min-height: 42px;
+  padding: 0 16px;
+  border: 1px solid #e2aaaa;
+  border-radius: 11px;
+  background: #fff7f7;
+  color: #a33939;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+.danger-button:hover {
+  background: #ffeded;
+}
+
+.danger-button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.recording-list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 4px;
+}
+
+.recording-list-heading h3,
+.recording-list-heading p {
+  margin: 0;
+}
+
+.recording-list-heading h3 {
+  font-size: 17px;
+}
+
+.recording-list-heading p {
+  margin-top: 3px;
+  color: #748096;
+  font-size: 11px;
+}
+
+.recording-manager-list {
+  display: grid;
+  gap: 9px;
+}
+
+.recording-manager-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px 14px;
+  border: 1px solid #e0e6f1;
+  border-radius: 13px;
+  background: #fbfcff;
+}
+
+.recording-manager-item[data-current="true"] {
+  border-color: #9eb3ef;
+  background: #f3f6ff;
+}
+
+.recording-manager-item strong,
+.recording-manager-item span {
+  display: block;
+}
+
+.recording-manager-item span {
+  margin-top: 4px;
+  color: #748096;
+  font-size: 11px;
+}
+
+.recording-manager-item > div:last-child,
+.task-result-actions,
+.batch-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.recording-move-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.recording-move-control select {
+  min-width: 132px;
+  min-height: 34px;
+  padding: 0 9px;
+  border: 1px solid #ccd7ec;
+  border-radius: 9px;
+  background: #fff;
+  color: #34435f;
+  font: inherit;
+  font-size: 11px;
+}
+
+.recording-manager-item button {
+  min-height: 34px;
+  padding: 0 12px;
+}
+
+.recording-empty-state {
+  margin: 0;
+  padding: 20px;
+  border: 1px dashed #cfd8ea;
+  border-radius: 13px;
+  color: #748096;
+  text-align: center;
+}
+
+.task-target-grid {
+  grid-template-columns: 1fr 180px;
+  margin-top: 20px;
+}
+
+.task-result-actions {
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+
+.batch-actions {
+  flex-direction: column;
+}
+
+.batch-import-state {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #edf0f6;
+  color: #6c778b;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.batch-import-state[data-imported="true"] {
+  background: #dcf5e7;
+  color: #146c3a;
+}
+
+.cache-settings-card .danger-button {
+  margin-top: 14px;
 }
 
 .settings-description {
@@ -279,6 +482,12 @@ body {
     grid-template-columns: 1fr;
   }
 
+  .course-manager-toolbar,
+  .course-fields,
+  .task-target-grid {
+    grid-template-columns: 1fr;
+  }
+
   .preview-stage {
     min-height: 230px;
   }
@@ -292,5 +501,23 @@ body {
   .settings-actions {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .recording-manager-item {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .recording-manager-item > div:last-child {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .recording-move-control {
+    width: 100%;
+  }
+
+  .recording-move-control select {
+    flex: 1 1 auto;
   }
 }

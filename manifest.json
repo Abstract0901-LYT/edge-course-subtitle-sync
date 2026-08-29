@@ -5,7 +5,8 @@
   "description": "Displays synchronized bilingual NTU Learn subtitles using free on-device English-to-Chinese translation.",
   "permissions": [
     "storage",
-    "offscreen"
+    "offscreen",
+    "activeTab"
   ],
   "host_permissions": [
     "https://*.kaltura.com/*",
