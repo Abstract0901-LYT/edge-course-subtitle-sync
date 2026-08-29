@@ -5,6 +5,7 @@ import {
 import {
   getRecording
 } from "./translation-project-store.js";
+import { getCanonicalSubtitleSegments } from "./subtitle-share-package.js";
 
 const CACHE_STORAGE_KEY = "ecstTranslationCacheV1";
 const OFFSCREEN_DOCUMENT_PATH = "dist/offscreen.html";
@@ -18,6 +19,7 @@ const DEFAULT_SETTINGS = {
   enabled: true,
   showChinese: true,
   showEnglish: true,
+  subtitleSource: "package",
   subtitleFontSize: 28,
   englishSubtitleColor: "#f2f5ff",
   chineseSubtitleColor: "#ffffff"
@@ -56,28 +58,12 @@ async function getImportedSubtitleProject(project) {
     return null;
   }
 
-  const translationsById = new Map();
-  for (const importedResult of Object.values(project.translationResults || {})) {
-    const translations = importedResult?.resultPackage?.translations;
-    if (!Array.isArray(translations)) {
-      continue;
-    }
-
-    for (const translation of translations) {
-      const id = typeof translation?.id === "string" ? translation.id : "";
-      const zh = normalizeText(translation?.zh);
-      if (id && zh) {
-        translationsById.set(id, zh);
-      }
-    }
-  }
-
-  const segments = project.timeline
+  const segments = getCanonicalSubtitleSegments(project)
     .map((segment) => ({
       id: typeof segment?.id === "string" ? segment.id : "",
       startMs: Number(segment?.startMs),
       endMs: Number(segment?.endMs),
-      zh: translationsById.get(segment?.id) || ""
+      zh: normalizeText(segment?.zh)
     }))
     .filter((segment) =>
       segment.id &&
@@ -105,8 +91,12 @@ async function getImportedSubtitleProject(project) {
       (count, segment) => count + (segment.zh ? 1 : 0),
       0
     ),
-    importedPackageCount: Object.keys(project.translationResults || {}).length,
-    packageCount: Array.isArray(project.batches) ? project.batches.length : 0,
+    importedPackageCount: project.subtitleSegments?.length
+      ? 1
+      : Object.keys(project.translationResults || {}).length,
+    packageCount: project.subtitleSegments?.length
+      ? 1
+      : Array.isArray(project.batches) ? project.batches.length : 0,
     segments
   };
 }
@@ -521,8 +511,11 @@ async function getSettings() {
   const stored = await chrome.storage.local.get(DEFAULT_SETTINGS);
   return {
     enabled: stored.enabled !== false,
-    showChinese: stored.showChinese !== false,
-    showEnglish: stored.showEnglish !== false,
+    showChinese: true,
+    showEnglish: true,
+    subtitleSource: stored.subtitleSource === "local-model"
+      ? "local-model"
+      : "package",
     subtitleFontSize: normalizeSubtitleFontSize(stored.subtitleFontSize),
     englishSubtitleColor: normalizeSubtitleColor(
       stored.englishSubtitleColor,
@@ -627,7 +620,11 @@ async function translateWithCache(text, priority) {
 }
 
 chrome.runtime.onInstalled.addListener(async () => {
-  await chrome.storage.local.set(await getSettings());
+  await chrome.storage.local.set({
+    ...await getSettings(),
+    showChinese: true,
+    showEnglish: true
+  });
 });
 
 chrome.tabs.onRemoved.addListener((tabId) => {

@@ -21,12 +21,21 @@
           <h1>设置</h1>
           <p>管理课程与录像，处理字幕任务，并调整双语字幕外观。</p>
         </div>
-        <nav class="settings-nav" aria-label="设置页面导航">
-          <a href="#course-management">课程与录像</a>
-          <a href="#subtitle-appearance">字幕外观</a>
-          <a href="#ai-task-tools">录像字幕任务</a>
-          <a href="#local-model-tools">本地模型</a>
-        </nav>
+        <div class="settings-hero-controls">
+          <nav class="settings-nav" aria-label="设置页面导航">
+            <a href="#course-management">课程管理</a>
+            <a href="#ai-task-tools">添加录像</a>
+            <a href="#subtitle-appearance">字幕样式</a>
+            <a href="#local-model-tools">本地 AI</a>
+          </nav>
+          <label class="subtitle-source-control" for="settings-subtitle-source">
+            <span>字幕来源</span>
+            <select id="settings-subtitle-source">
+              <option value="package">翻译好的字幕包</option>
+              <option value="local-model">本地模型实时翻译</option>
+            </select>
+          </label>
+        </div>
       </header>
 
       <section id="course-management" class="settings-section" aria-labelledby="course-management-heading">
@@ -67,7 +76,17 @@
               <h3>课程录像</h3>
               <p id="course-recording-count">0 段录像</p>
             </div>
-            <button id="new-recording-button" class="primary-button" type="button">添加录像</button>
+            <div class="recording-heading-actions">
+              <label class="secondary-button file-button">
+                导入共享字幕包
+                <input
+                  id="shared-package-input"
+                  type="file"
+                  accept="application/json,.json"
+                />
+              </label>
+              <button id="new-recording-button" class="primary-button" type="button">添加录像</button>
+            </div>
           </div>
           <div id="recording-list" class="recording-manager-list"></div>
           <p id="course-manager-status" class="status-message" aria-live="polite"></p>
@@ -140,9 +159,9 @@
 
       <section id="ai-task-tools" class="settings-section" aria-labelledby="ai-task-heading">
         <div class="settings-section-intro">
-          <p class="step-label">工具</p>
-          <h2 id="ai-task-heading">录像字幕任务</h2>
-          <p>为当前录像读取官网时间戳、生成翻译任务包，并导入 AI 中文结果。</p>
+          <p class="step-label">录像字幕</p>
+          <h2 id="ai-task-heading">添加录像</h2>
+          <p>上传自行下载的官网 JSON，为当前录像生成翻译任务包并导入全部中文结果。</p>
         </div>
 
       <section class="card source-card" aria-labelledby="source-heading">
@@ -181,11 +200,8 @@
         </p>
 
         <div class="button-row">
-          <button id="auto-fetch-button" class="primary-button" type="button">
-            自动获取官网 JSON
-          </button>
           <label class="secondary-button file-button">
-            手动选择官网 JSON
+            选择官网 JSON
             <input id="manual-file-input" type="file" accept="application/json,.json" />
           </label>
           <button id="generate-task-button" class="primary-button" type="button" disabled>
@@ -193,9 +209,7 @@
           </button>
         </div>
 
-        <p class="privacy-note">
-          临时下载地址只在扩展后台内存中使用，不会写入任务包或本地存储。
-        </p>
+        <p class="privacy-note">请先从课程官网下载录像对应的 JSON，再在此处手动上传。</p>
       </section>
 
       <section id="result-card" class="card result-card" aria-labelledby="result-heading" hidden>
@@ -212,7 +226,7 @@
 
         <div class="task-result-actions">
           <label class="secondary-button file-button">
-            导入 AI 翻译结果
+            导入当前录像全部译文
             <input id="translation-result-input" type="file" accept="application/json,.json" multiple />
           </label>
           <button id="save-recording-title-button" class="secondary-button" type="button">
@@ -224,7 +238,7 @@
         </div>
         <p id="translation-import-status" class="status-message" aria-live="polite"></p>
 
-        <div class="instruction-box">
+        <div id="task-instruction-box" class="instruction-box">
           <strong>交给 AI 时只需发送：</strong>
           <code>请严格执行这个任务包，只返回符合 outputContract 的 JSON 文件。</code>
         </div>
@@ -234,78 +248,75 @@
 
       <section id="local-model-tools" class="settings-section" aria-labelledby="local-model-heading">
         <div class="settings-section-intro">
-          <p class="step-label">实验工具</p>
-          <h2 id="local-model-heading">本地 AI 模型实验</h2>
-          <p>模型在浏览器扩展内运行；首次使用需要下载公开模型，之后会从本地缓存加载。</p>
+          <p class="step-label">本地翻译</p>
+          <h2 id="local-model-heading">本地 AI</h2>
+          <p>模型在浏览器扩展内运行；选择“本地模型实时翻译”后，会根据播放器英文字幕生成中文。</p>
         </div>
 
-        <section class="status-card" aria-labelledby="model-heading">
-          <div class="status-heading-row">
-            <div>
-              <p class="section-label">第一步</p>
-              <h2 id="model-heading">准备翻译模型</h2>
+        <section class="card local-model-card" aria-labelledby="model-heading">
+          <div class="local-model-block">
+            <div class="status-heading-row">
+              <div>
+                <p class="section-label">模型准备</p>
+                <h2 id="model-heading">下载并初始化翻译模型</h2>
+              </div>
+              <span id="model-state" class="state-badge" data-state="idle">尚未初始化</span>
             </div>
-            <span id="model-state" class="state-badge" data-state="idle">尚未初始化</span>
-          </div>
 
-          <p id="status-message" class="status-message">
-            点击下方按钮后，将下载并缓存 OPUS-MT 英中量化模型。浏览器只会获取当前需要的文件。
-          </p>
+            <p id="status-message" class="status-message">
+              点击下方按钮后，将下载并缓存 OPUS-MT 英中量化模型。首次使用需要一些时间。
+            </p>
 
-          <div class="progress-track" aria-label="模型下载进度">
-            <div id="progress-bar" class="progress-bar" style="width: 0%"></div>
-          </div>
-          <div class="progress-meta">
-            <span id="progress-text">等待开始</span>
-            <span id="progress-file"></span>
-          </div>
+            <div class="progress-track" aria-label="模型下载进度">
+              <div id="progress-bar" class="progress-bar" style="width: 0%"></div>
+            </div>
+            <div class="progress-meta">
+              <span id="progress-text">等待开始</span>
+              <span id="progress-file"></span>
+            </div>
 
-          <button id="initialize-button" class="primary-button" type="button">
-            下载并初始化模型
-          </button>
-        </section>
-
-        <section class="translate-card" aria-labelledby="translate-heading">
-          <div>
-            <p class="section-label">第二步</p>
-            <h2 id="translate-heading">翻译一条课程字幕</h2>
-          </div>
-
-          <label for="source-text">英文字幕</label>
-          <textarea id="source-text" rows="5">Light travels through the optical fiber without leaking at the edge.</textarea>
-
-          <div class="button-row">
-            <button id="translate-button" class="primary-button" type="button" disabled>
-              翻译成中文
+            <button id="initialize-button" class="primary-button" type="button">
+              下载并初始化模型
             </button>
-            <span id="timing-text" class="timing-text"></span>
           </div>
 
-          <div class="output-block" aria-live="polite">
-            <span class="output-label">中文结果</span>
-            <p id="translation-output">模型准备完成后，可以在这里测试。</p>
+          <div class="local-model-block" aria-labelledby="translate-heading">
+            <div>
+              <p class="section-label">翻译测试</p>
+              <h2 id="translate-heading">翻译一条课程字幕</h2>
+            </div>
+
+            <label for="source-text">英文字幕</label>
+            <textarea id="source-text" rows="4">Light travels through the optical fiber without leaking at the edge.</textarea>
+
+            <div class="button-row">
+              <button id="translate-button" class="primary-button" type="button" disabled>
+                翻译成中文
+              </button>
+              <span id="timing-text" class="timing-text"></span>
+            </div>
+
+            <div class="output-block" aria-live="polite">
+              <span class="output-label">中文结果</span>
+              <p id="translation-output">模型准备完成后，可以在这里测试。</p>
+            </div>
           </div>
-        </section>
 
-        <section class="note-card">
-          <h2>实验用途</h2>
-          <ul>
-            <li>验证不同电脑能否免账号下载公开模型。</li>
-            <li>检查 Edge 是否能在本地稳定完成英译中。</li>
-            <li>测量单条短字幕的本地翻译耗时。</li>
-          </ul>
-        </section>
+          <div class="local-model-block cache-settings-card">
+            <h2>本次会话译文缓存</h2>
+            <p><span id="cache-count">—</span> 条字幕缓存会在关闭 Edge 后自动清空，模型文件不会被删除。</p>
+            <button id="clear-cache-button" class="danger-button" type="button">清除译文缓存</button>
+            <p id="cache-status" class="status-message" aria-live="polite"></p>
+          </div>
 
-        <details class="diagnostics-card">
-          <summary>查看诊断信息</summary>
-          <pre id="diagnostics-log">等待模型操作……</pre>
-        </details>
+          <details class="local-model-block diagnostics-card">
+            <summary>查看诊断信息</summary>
+            <pre id="diagnostics-log">等待模型操作……</pre>
+          </details>
 
-        <section class="note-card cache-settings-card">
-          <h2>本次会话译文缓存</h2>
-          <p><span id="cache-count">—</span> 条字幕缓存会在关闭 Edge 后自动清空，模型文件不会被删除。</p>
-          <button id="clear-cache-button" class="danger-button" type="button">清除译文缓存</button>
-          <p id="cache-status" class="status-message" aria-live="polite"></p>
+          <p class="local-model-note">
+            本地模型仅处理字幕文字，不读取课程视频或音频。首次下载完成后会优先使用浏览器缓存。
+          </p>
         </section>
       </section>
     </main>

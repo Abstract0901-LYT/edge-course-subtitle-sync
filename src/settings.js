@@ -5,6 +5,7 @@ const DEFAULT_APPEARANCE = Object.freeze({
   englishSubtitleColor: "#f2f5ff",
   chineseSubtitleColor: "#ffffff"
 });
+const DEFAULT_SUBTITLE_SOURCE = "package";
 
 const MIN_FONT_SIZE = 16;
 const MAX_FONT_SIZE = 48;
@@ -19,6 +20,7 @@ const chinesePreview = document.querySelector("#chinese-subtitle-preview");
 const resetButton = document.querySelector("#reset-appearance-button");
 const appearanceState = document.querySelector("#appearance-state");
 const appearanceStatus = document.querySelector("#appearance-status");
+const subtitleSourceInput = document.querySelector("#settings-subtitle-source");
 const extensionStorageAvailable = Boolean(globalThis.chrome?.storage?.local);
 
 let saveTimer = 0;
@@ -34,6 +36,10 @@ function normalizeFontSize(value) {
 function normalizeColor(value, fallback) {
   const text = String(value || "").trim().toLowerCase();
   return /^#[0-9a-f]{6}$/.test(text) ? text : fallback;
+}
+
+function normalizeSubtitleSource(value) {
+  return value === "local-model" ? "local-model" : "package";
 }
 
 function getInputAppearance() {
@@ -71,6 +77,9 @@ function renderAppearance(appearance) {
   chinesePreview.style.fontSize = `${fontSize}px`;
   englishPreview.style.color = englishColor;
   chinesePreview.style.color = chineseColor;
+  if (subtitleSourceInput && appearance.subtitleSource !== undefined) {
+    subtitleSourceInput.value = normalizeSubtitleSource(appearance.subtitleSource);
+  }
 }
 
 function setSaveState(state, label, message = "") {
@@ -109,6 +118,15 @@ function handleAppearanceInput() {
 fontSizeInput.addEventListener("input", handleAppearanceInput);
 englishColorInput.addEventListener("input", handleAppearanceInput);
 chineseColorInput.addEventListener("input", handleAppearanceInput);
+subtitleSourceInput?.addEventListener("change", async () => {
+  if (!extensionStorageAvailable) return;
+  await chrome.storage.local.set({
+    subtitleSource: normalizeSubtitleSource(subtitleSourceInput.value),
+    showChinese: true,
+    showEnglish: true
+  });
+  setSaveState("ready", "已保存", "字幕来源已同步到插件弹窗");
+});
 
 resetButton.addEventListener("click", async () => {
   renderAppearance(DEFAULT_APPEARANCE);
@@ -133,9 +151,17 @@ if (extensionStorageAvailable) {
     if (changed) {
       renderAppearance(appearance);
     }
+    if (changes.subtitleSource && subtitleSourceInput) {
+      subtitleSourceInput.value = normalizeSubtitleSource(
+        changes.subtitleSource.newValue
+      );
+    }
   });
 
-  chrome.storage.local.get(DEFAULT_APPEARANCE).then((stored) => {
+  chrome.storage.local.get({
+    ...DEFAULT_APPEARANCE,
+    subtitleSource: DEFAULT_SUBTITLE_SOURCE
+  }).then((stored) => {
     renderAppearance(stored);
     setSaveState("ready", "自动保存");
   }).catch((error) => {
@@ -144,7 +170,14 @@ if (extensionStorageAvailable) {
   });
 } else {
   renderAppearance(DEFAULT_APPEARANCE);
-  for (const control of [fontSizeInput, englishColorInput, chineseColorInput, resetButton]) {
+  for (const control of [
+    fontSizeInput,
+    englishColorInput,
+    chineseColorInput,
+    subtitleSourceInput,
+    resetButton
+  ]) {
+    if (!control) continue;
     control.disabled = true;
   }
   setSaveState("error", "预览模式", "请从扩展弹窗打开设置页面");

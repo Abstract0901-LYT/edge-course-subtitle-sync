@@ -4,14 +4,13 @@ import { getCourseCatalog } from "./translation-project-store.js";
 
 const DEFAULT_SETTINGS = {
   enabled: true,
-  showChinese: true,
-  showEnglish: true
+  subtitleSource: "package"
 };
 
 const enabledToggle = document.querySelector("#enabled-toggle");
-const chineseToggle = document.querySelector("#chinese-toggle");
-const englishToggle = document.querySelector("#english-toggle");
+const subtitleSourceSelect = document.querySelector("#popup-subtitle-source");
 const openSettingsButton = document.querySelector("#open-settings-button");
+const currentRecordingCard = document.querySelector("#current-recording-card");
 const courseSelect = document.querySelector("#popup-course-select");
 const recordingSelect = document.querySelector("#recording-select");
 const recordingProgress = document.querySelector("#recording-progress");
@@ -21,18 +20,16 @@ const selectionState = document.querySelector("#selection-state");
 let catalog = null;
 let activeTabId = null;
 
-function updateChildState() {
-  const disabled = !enabledToggle.checked;
-  chineseToggle.disabled = disabled;
-  englishToggle.disabled = disabled;
+function isPackageSource() {
+  return subtitleSourceSelect.value !== "local-model";
 }
 
 async function loadSettings() {
   const stored = await chrome.storage.local.get(DEFAULT_SETTINGS);
   enabledToggle.checked = stored.enabled !== false;
-  chineseToggle.checked = stored.showChinese !== false;
-  englishToggle.checked = stored.showEnglish !== false;
-  updateChildState();
+  subtitleSourceSelect.value = stored.subtitleSource === "local-model"
+    ? "local-model"
+    : "package";
 }
 
 function selectedRecording() {
@@ -43,6 +40,9 @@ function selectedRecording() {
 
 function progressText(recording) {
   if (!recording) return "选择录像后，中文字幕会立即应用到当前标签页。";
+  if (recording.subtitleSegments?.length) {
+    return `共享字幕包 · ${recording.subtitleSegments.length} 个完整字幕片段`;
+  }
   const imported = Object.keys(recording.translationResults || {}).length;
   const total = Array.isArray(recording.batches) ? recording.batches.length : 0;
   const segments = Array.isArray(recording.timeline) ? recording.timeline.length : 0;
@@ -67,7 +67,7 @@ function renderCourseOptions(selectedCourseId) {
     courseSelect.disabled = true;
     return;
   }
-  courseSelect.disabled = false;
+  courseSelect.disabled = !isPackageSource();
   for (const course of catalog.courses) {
     const option = document.createElement("option");
     option.value = course.id;
@@ -96,11 +96,42 @@ function renderRecordingOptions(courseId, selectedRecordingId = "") {
     option.textContent = recording.title;
     recordingSelect.append(option);
   }
-  recordingSelect.disabled = recordings.length === 0;
+  recordingSelect.disabled = !isPackageSource() || recordings.length === 0;
   recordingSelect.value = recordings.some(
     (recording) => recording.id === selectedRecordingId
   ) ? selectedRecordingId : "";
   recordingProgress.textContent = progressText(selectedRecording());
+}
+
+function renderSubtitleSourceState() {
+  const packageMode = isPackageSource();
+  currentRecordingCard.dataset.inactive = String(!packageMode);
+  if (!catalog) return;
+
+  if (!packageMode) {
+    courseSelect.disabled = true;
+    recordingSelect.disabled = true;
+    recordingProgress.textContent =
+      "不需要选择录像；播放器出现英文字幕后，本地模型会生成中文。";
+    setSelectionState(
+      "ready",
+      "本地模型",
+      "首次使用可能需要下载模型，请耐心等待准备完成。"
+    );
+    return;
+  }
+
+  const recording = selectedRecording();
+  courseSelect.disabled = !catalog.courses.length;
+  recordingSelect.disabled = !catalog.recordings.some(
+    (item) => item.courseId === courseSelect.value
+  );
+  recordingProgress.textContent = progressText(recording);
+  if (recording) {
+    setSelectionState("ready", "已选择", `本标签页正在使用“${recording.title}”。`);
+  } else {
+    setSelectionState("idle", "未选择", "请选择当前页面对应的录像。");
+  }
 }
 
 async function getActiveTabId() {
@@ -160,19 +191,24 @@ async function loadCatalog() {
       "请选择当前页面对应的录像。"
     );
   }
+  renderSubtitleSourceState();
 }
 
 enabledToggle.addEventListener("change", async () => {
-  updateChildState();
-  await chrome.storage.local.set({ enabled: enabledToggle.checked });
+  await chrome.storage.local.set({
+    enabled: enabledToggle.checked,
+    showChinese: true,
+    showEnglish: true
+  });
 });
 
-chineseToggle.addEventListener("change", async () => {
-  await chrome.storage.local.set({ showChinese: chineseToggle.checked });
-});
-
-englishToggle.addEventListener("change", async () => {
-  await chrome.storage.local.set({ showEnglish: englishToggle.checked });
+subtitleSourceSelect.addEventListener("change", async () => {
+  await chrome.storage.local.set({
+    subtitleSource: isPackageSource() ? "package" : "local-model",
+    showChinese: true,
+    showEnglish: true
+  });
+  renderSubtitleSourceState();
 });
 
 courseSelect.addEventListener("change", async () => {
@@ -237,6 +273,19 @@ openSettingsButton.addEventListener("click", async () => {
   window.close();
 });
 
-Promise.all([loadSettings(), loadCatalog()]).catch((error) => {
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName !== "local" || !changes.subtitleSource) return;
+  subtitleSourceSelect.value = changes.subtitleSource.newValue === "local-model"
+    ? "local-model"
+    : "package";
+  renderSubtitleSourceState();
+});
+
+async function initialize() {
+  await loadSettings();
+  await loadCatalog();
+}
+
+void initialize().catch((error) => {
   setSelectionState("error", "读取失败", `无法读取本地课程：${error.message}`);
 });

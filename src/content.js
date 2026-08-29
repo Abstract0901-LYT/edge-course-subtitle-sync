@@ -12,20 +12,23 @@
   const TIMELINE_OVERRUN_TOLERANCE_MS = 2 * 60 * 1000;
   const TRANSLATION_STATUS_LABELS = {
     idle: "等待 AI 译文",
+    translating: "本地模型翻译中",
+    "local-ready": "本地模型字幕",
     ready: "AI 翻译字幕",
     missing: "当前片段暂无译文",
     mismatch: "字幕项目与视频不匹配",
-    error: "无法读取中文译文"
+    error: "中文字幕不可用"
   };
   const DEFAULT_SETTINGS = {
     enabled: true,
     showChinese: true,
     showEnglish: true,
+    subtitleSource: "package",
     subtitleFontSize: 28,
     englishSubtitleColor: "#f2f5ff",
     chineseSubtitleColor: "#ffffff"
   };
-  const BOOLEAN_SETTING_KEYS = ["enabled", "showChinese", "showEnglish"];
+  const BOOLEAN_SETTING_KEYS = ["enabled"];
   const MIN_SUBTITLE_FONT_SIZE = 16;
   const MAX_SUBTITLE_FONT_SIZE = 48;
 
@@ -45,8 +48,11 @@
   function normalizeSettings(candidate = {}) {
     return {
       enabled: candidate.enabled !== false,
-      showChinese: candidate.showChinese !== false,
-      showEnglish: candidate.showEnglish !== false,
+      showChinese: true,
+      showEnglish: true,
+      subtitleSource: candidate.subtitleSource === "local-model"
+        ? "local-model"
+        : "package",
       subtitleFontSize: normalizeSubtitleFontSize(candidate.subtitleFontSize),
       englishSubtitleColor: normalizeSubtitleColor(
         candidate.englishSubtitleColor,
@@ -62,7 +68,7 @@
   if (document.documentElement.hasAttribute(SCRIPT_MARKER)) {
     return;
   }
-  document.documentElement.setAttribute(SCRIPT_MARKER, "0.4.2");
+  document.documentElement.setAttribute(SCRIPT_MARKER, "1.0.0");
 
   let activeVideo = null;
   let activeTrack = null;
@@ -79,6 +85,9 @@
   let importedSubtitleLoadError = null;
   let importedSubtitleLoadPromise = null;
   let importedSubtitleReloadRequested = false;
+  let localTranslationGeneration = 0;
+  let localTranslationInFlight = false;
+  let localDesiredCue = { key: "", text: "" };
   let lastAttachmentFingerprint = "";
   let settings = { ...DEFAULT_SETTINGS };
   const observedTrackLists = new WeakSet();
@@ -267,7 +276,7 @@
     overlay.id = OVERLAY_ID;
     overlay.hidden = true;
     overlay.setAttribute("aria-live", "off");
-    overlay.setAttribute("data-version", "0.4.2");
+    overlay.setAttribute("data-version", "1.0.0");
 
     statusBadge = document.createElement("span");
     statusBadge.className = "ecst-subtitle-badge";
@@ -476,12 +485,119 @@
     overlay.hidden = !hasVisibleLine;
   }
 
+  function resetLocalTranslation() {
+    localTranslationGeneration += 1;
+    localDesiredCue = { key: "", text: "" };
+  }
+
+  async function processLocalTranslation() {
+    if (
+      localTranslationInFlight ||
+      settings.subtitleSource !== "local-model" ||
+      !localDesiredCue.key ||
+      !localDesiredCue.text
+    ) {
+      return;
+    }
+
+    const request = { ...localDesiredCue };
+    const generation = localTranslationGeneration;
+    localTranslationInFlight = true;
+
+    try {
+      const response = await chrome.runtime.sendMessage({
+        type: "ECST_TRANSLATE",
+        text: request.text,
+        priority: "current"
+      });
+      if (!response?.ok) {
+        throw new Error(response?.error || "本地模型没有返回译文");
+      }
+      const stillCurrent =
+        generation === localTranslationGeneration &&
+        settings.subtitleSource === "local-model" &&
+        localDesiredCue.key === request.key &&
+        getActiveCueState().key === request.key;
+      if (stillCurrent) {
+        chineseText.textContent = String(response.translation || "").trim();
+        setTranslationState(chineseText.textContent ? "local-ready" : "error");
+        updateOverlayVisibility();
+      }
+    } catch (error) {
+      const stillCurrent =
+        generation === localTranslationGeneration &&
+        settings.subtitleSource === "local-model" &&
+        localDesiredCue.key === request.key &&
+        getActiveCueState().key === request.key;
+      if (stillCurrent) {
+        chineseText.textContent = "";
+        setTranslationState("error");
+        updateOverlayVisibility();
+        console.warn("[ECST] Local subtitle translation failed.", error);
+      }
+    } finally {
+      localTranslationInFlight = false;
+      if (
+        settings.subtitleSource === "local-model" &&
+        localDesiredCue.key &&
+        (
+          localDesiredCue.key !== request.key ||
+          generation !== localTranslationGeneration
+        )
+      ) {
+        void processLocalTranslation();
+      }
+    }
+  }
+
+  function renderLocalModelCue(cue) {
+    window.clearTimeout(importedBoundaryTimer);
+    importedBoundaryTimer = 0;
+    currentImportedSegmentKey = "";
+
+    if (!settings.enabled) {
+      if (localDesiredCue.key) {
+        resetLocalTranslation();
+      }
+      chineseText.textContent = "";
+      setTranslationState("idle");
+      return;
+    }
+
+    if (!cue.key || !cue.text) {
+      if (localDesiredCue.key) {
+        resetLocalTranslation();
+      }
+      chineseText.textContent = "";
+      setTranslationState("idle");
+      return;
+    }
+
+    if (localDesiredCue.key !== cue.key || localDesiredCue.text !== cue.text) {
+      localTranslationGeneration += 1;
+      localDesiredCue = { key: cue.key, text: cue.text };
+      chineseText.textContent = "";
+      setTranslationState("translating");
+      void processLocalTranslation();
+    }
+  }
+
   function renderActiveCues() {
     if (!activeVideo || !activeTrack || !ensureOverlay(activeVideo)) {
       return;
     }
 
     const cue = getActiveCueState();
+    if (settings.subtitleSource === "local-model") {
+      renderLocalModelCue(cue);
+      currentCueKey = cue.key;
+      englishText.textContent = settings.enabled && settings.showEnglish ? cue.text : "";
+      chineseText.hidden = !settings.showChinese;
+      englishText.hidden = !settings.showEnglish;
+      updateOverlayVisibility();
+      return;
+    }
+
     const durationMatches = isImportedProjectDurationMatch(activeVideo);
     const segment = importedSubtitleProject && durationMatches
       ? findImportedSegmentAt(Math.max(0, activeVideo.currentTime * 1000))
@@ -536,6 +652,7 @@
 
     window.clearTimeout(importedBoundaryTimer);
     importedBoundaryTimer = 0;
+    resetLocalTranslation();
     currentCueKey = "";
     currentImportedSegmentKey = "";
     translationState = "idle";
@@ -571,7 +688,6 @@
 
   function scanForTrack() {
     scanScheduled = false;
-    reportAttachmentCandidates();
 
     if (activeVideo && activeTrack && document.contains(activeVideo) && activeTrack.cues !== null) {
       renderActiveCues();
@@ -641,6 +757,13 @@
         changes.chineseSubtitleColor.newValue,
         DEFAULT_SETTINGS.chineseSubtitleColor
       );
+      changed = true;
+    }
+    if (changes.subtitleSource) {
+      settings.subtitleSource = changes.subtitleSource.newValue === "local-model"
+        ? "local-model"
+        : "package";
+      resetLocalTranslation();
       changed = true;
     }
 

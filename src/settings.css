@@ -26,6 +26,13 @@ body {
   padding: 8px 4px 4px;
 }
 
+.settings-hero-controls {
+  display: grid;
+  flex: 0 0 auto;
+  justify-items: end;
+  gap: 12px;
+}
+
 .settings-hero h1,
 .settings-hero p,
 .settings-section-intro h2,
@@ -70,6 +77,41 @@ body {
 .settings-nav a:hover {
   border-color: #9eb1df;
   background: #fff;
+}
+
+.subtitle-source-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #526079;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.subtitle-source-control select {
+  min-height: 40px;
+  padding: 0 34px 0 12px;
+  border: 1px solid #cbd6eb;
+  border-radius: 11px;
+  background: #fff;
+  color: #243552;
+  font: inherit;
+}
+
+#course-management {
+  order: 1;
+}
+
+#ai-task-tools {
+  order: 2;
+}
+
+#subtitle-appearance {
+  order: 3;
+}
+
+#local-model-tools {
+  order: 4;
 }
 
 .settings-card,
@@ -161,6 +203,13 @@ body {
   justify-content: space-between;
   gap: 16px;
   padding-top: 4px;
+}
+
+.recording-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .recording-list-heading h3,
@@ -281,6 +330,55 @@ body {
 
 .cache-settings-card .danger-button {
   margin-top: 14px;
+}
+
+.local-model-card {
+  display: grid;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.local-model-block {
+  padding: 24px;
+}
+
+.local-model-block + .local-model-block {
+  border-top: 1px solid #e5eaf3;
+}
+
+.local-model-card .diagnostics-card {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.local-model-block > label {
+  display: block;
+  margin: 20px 0 8px;
+  color: #263651;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.local-model-block h2,
+.local-model-block p {
+  margin-top: 0;
+}
+
+.local-model-block.cache-settings-card .danger-button {
+  margin-top: 6px;
+}
+
+.local-model-note {
+  margin: 0;
+  padding: 18px 24px;
+  border-top: 1px solid #e5eaf3;
+  background: #f7f9fd;
+  color: #68758c;
+  line-height: 1.65;
 }
 
 .settings-description {
@@ -478,6 +576,11 @@ body {
     flex-direction: column;
   }
 
+  .settings-hero-controls {
+    width: 100%;
+    justify-items: start;
+  }
+
   .appearance-layout {
     grid-template-columns: 1fr;
   }
@@ -503,9 +606,36 @@ body {
     flex-direction: column;
   }
 
+  .subtitle-source-control {
+    width: 100%;
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .subtitle-source-control select {
+    width: 100%;
+  }
+
+  .local-model-block {
+    padding: 19px;
+  }
+
   .recording-manager-item {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .recording-list-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .recording-heading-actions {
+    justify-content: stretch;
+  }
+
+  .recording-heading-actions > * {
+    flex: 1 1 auto;
   }
 
   .recording-manager-item > div:last-child {

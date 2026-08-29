@@ -15,6 +15,12 @@ import {
   updateCourse,
   updateRecordingDetails
 } from "./translation-project-store.js";
+import {
+  MAX_SHARE_PACKAGE_BYTES,
+  createRecordingProjectFromSharePackage,
+  createSubtitleSharePackage,
+  validateSubtitleSharePackage
+} from "./subtitle-share-package.js";
 
 "use strict";
 
@@ -34,6 +40,7 @@ const newCourseButton = document.querySelector("#new-course-button");
 const saveCourseButton = document.querySelector("#save-course-button");
 const deleteCourseButton = document.querySelector("#delete-course-button");
 const newRecordingButton = document.querySelector("#new-recording-button");
+const sharedPackageInput = document.querySelector("#shared-package-input");
 const recordingList = document.querySelector("#recording-list");
 const courseRecordingCount = document.querySelector("#course-recording-count");
 const courseManagerStatus = document.querySelector("#course-manager-status");
@@ -41,13 +48,13 @@ const recordingTitleInput = document.querySelector("#recording-title-input");
 const taskBatchCount = document.querySelector("#task-batch-count");
 const sourceState = document.querySelector("#source-state");
 const sourceMessage = document.querySelector("#source-message");
-const autoFetchButton = document.querySelector("#auto-fetch-button");
 const manualFileInput = document.querySelector("#manual-file-input");
 const generateTaskButton = document.querySelector("#generate-task-button");
 const resultCard = document.querySelector("#result-card");
 const batchCount = document.querySelector("#batch-count");
 const sourceSummary = document.querySelector("#source-summary");
 const batchList = document.querySelector("#batch-list");
+const taskInstructionBox = document.querySelector("#task-instruction-box");
 const translationResultInput = document.querySelector("#translation-result-input");
 const translationImportStatus = document.querySelector("#translation-import-status");
 const saveRecordingTitleButton = document.querySelector("#save-recording-title-button");
@@ -87,13 +94,13 @@ function setSourceState(state, message) {
 
 function setBusy(value) {
   busy = value;
-  autoFetchButton.disabled = value || !Number.isInteger(sourceTabId);
   manualFileInput.disabled = value;
   generateTaskButton.disabled = value || !selectedSource;
   taskBatchCount.disabled = value || !selectedSource;
   translationResultInput.disabled = value || !selectedRecordingId;
   saveRecordingTitleButton.disabled = value || !selectedRecordingId;
   deleteRecordingButton.disabled = value || !selectedRecordingId;
+  sharedPackageInput.disabled = value;
 }
 
 async function notifyProjectUpdated() {
@@ -109,6 +116,9 @@ function currentRecording() {
 }
 
 function progressFor(recording) {
+  if (recording.subtitleSegments?.length) {
+    return `共享字幕包 · ${recording.subtitleSegments.length} 段 · 已完成`;
+  }
   const imported = Object.keys(recording.translationResults || {}).length;
   const total = Array.isArray(recording.batches) ? recording.batches.length : 0;
   if (total === 0) return "尚未生成任务";
@@ -162,6 +172,7 @@ function renderRecordingList() {
     const moveSelect = document.createElement("select");
     const moveButton = document.createElement("button");
     const openButton = document.createElement("button");
+    const exportButton = document.createElement("button");
     const renameButton = document.createElement("button");
     const removeButton = document.createElement("button");
     item.className = "recording-manager-item";
@@ -173,6 +184,11 @@ function renderRecordingList() {
     openButton.dataset.action = "open";
     openButton.dataset.recordingId = recording.id;
     openButton.textContent = recording.id === selectedRecordingId ? "当前录像" : "打开";
+    exportButton.type = "button";
+    exportButton.className = "secondary-button";
+    exportButton.dataset.action = "export";
+    exportButton.dataset.recordingId = recording.id;
+    exportButton.textContent = "导出";
     renameButton.type = "button";
     renameButton.className = "secondary-button";
     renameButton.dataset.action = "rename";
@@ -205,7 +221,13 @@ function renderRecordingList() {
     removeButton.dataset.recordingId = recording.id;
     removeButton.textContent = "删除";
     details.append(title, meta);
-    actions.append(moveControl, openButton, renameButton, removeButton);
+    actions.append(
+      moveControl,
+      openButton,
+      exportButton,
+      renameButton,
+      removeButton
+    );
     item.append(details, actions);
     recordingList.append(item);
   }
@@ -263,17 +285,112 @@ function downloadTaskPackage(batch, button) {
   }, 1200);
 }
 
+function safeDownloadName(value) {
+  return String(value || "未命名录像")
+    .replace(/[\\/:*?"<>|]+/g, "-")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 120) || "未命名录像";
+}
+
+async function exportRecordingSharePackage(recording) {
+  const course = catalog.courses.find((item) => item.id === recording.courseId);
+  const packageData = await createSubtitleSharePackage({
+    recording,
+    course,
+    extensionVersion: chrome.runtime.getManifest().version
+  });
+  const blob = new Blob(
+    [`${JSON.stringify(packageData, null, 2)}\n`],
+    { type: "application/json;charset=utf-8" }
+  );
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download =
+    `ECST-recording-v1-${safeDownloadName(recording.title)}.json`;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return packageData;
+}
+
+async function importSharedSubtitlePackage(file) {
+  if (!file) throw new Error("没有选择共享字幕包");
+  if (file.size > MAX_SHARE_PACKAGE_BYTES) {
+    throw new Error("共享字幕包超过 20 MB 安全上限");
+  }
+  let candidate;
+  try {
+    candidate = JSON.parse(await file.text());
+  } catch {
+    throw new Error("所选文件不是有效的 JSON");
+  }
+  const packageData = await validateSubtitleSharePackage(candidate);
+  const course = currentCourse();
+  if (!course) throw new Error("请先选择要保存录像的课程");
+
+  const exactDuplicate = catalog.recordings.find(
+    (recording) =>
+      recording.sharedPackage?.contentHash ===
+      packageData.integrity.contentHash
+  );
+  if (exactDuplicate) {
+    throw new Error(
+      `相同字幕包已经导入为录像“${exactDuplicate.title}”`
+    );
+  }
+  const sameSource = catalog.recordings.filter(
+    (recording) =>
+      recording.source?.sourceFileSha256 ===
+      packageData.recording.sourceFileSha256
+  );
+  const duplicateWarning = sameSource.length
+    ? `\n\n检测到同源录像：${sameSource
+      .slice(0, 3)
+      .map((recording) => recording.title)
+      .join("、")}。继续后会创建一段新录像。`
+    : "";
+  const confirmed = window.confirm(
+    `确认将共享字幕包“${packageData.recording.title}”导入课程“${course.name}”？\n\n` +
+    `${packageData.recording.segmentCount} 个完整中英字幕片段 · ${formatClock(packageData.recording.durationMs)}` +
+    duplicateWarning
+  );
+  if (!confirmed) return null;
+
+  const project = createRecordingProjectFromSharePackage(
+    packageData,
+    file.name
+  );
+  const stored = await createTranslationRecording({
+    courseId: course.id,
+    title: packageData.recording.title,
+    project
+  });
+  selectedRecordingId = stored.id;
+  await notifyProjectUpdated();
+  await refreshCatalog(course.id, stored.id);
+  recordingTitleInput.value = stored.title;
+  renderResult(stored);
+  return stored;
+}
+
 function renderResult(result) {
   currentResult = result;
   renderSourceSummary(result);
   batchList.replaceChildren();
+  const batches = Array.isArray(result.batches) ? result.batches : [];
+  const isSharedPackage = Boolean(result.subtitleSegments?.length);
   const translationResults = result.translationResults || {};
-  const imported = result.batches.filter(
+  const imported = batches.filter(
     (batch) => translationResults[batch.taskPackage.taskId]
   ).length;
-  batchCount.textContent = `${imported}/${result.batches.length} 包译文`;
+  batchCount.textContent = isSharedPackage
+    ? "完整共享字幕"
+    : `${imported}/${batches.length} 包译文`;
 
-  result.batches.forEach((batch, index) => {
+  batches.forEach((batch, index) => {
     const item = document.createElement("article");
     const details = document.createElement("div");
     const title = document.createElement("h3");
@@ -302,8 +419,18 @@ function renderResult(result) {
     batchList.append(item);
   });
 
+  if (isSharedPackage && batches.length === 0) {
+    const note = document.createElement("p");
+    note.className = "recording-empty-state";
+    note.textContent =
+      "这是一段导入的最终共享字幕，不需要任务包或 AI 结果文件。";
+    batchList.append(note);
+  }
+
   resultCard.hidden = false;
+  taskInstructionBox.hidden = isSharedPackage;
   setBusy(false);
+  translationResultInput.disabled = isSharedPackage || batches.length === 0;
 }
 
 function clearTaskPanel() {
@@ -341,7 +468,9 @@ async function openRecording(recordingId) {
   renderCourseSelect();
   setSourceState(
     "ready",
-    `已打开“${recording.title}”。可以下载任务包、导入译文或更换源 JSON。`
+    recording.subtitleSegments?.length
+      ? `已打开共享录像“${recording.title}”。它已经包含完整中英文字幕，可以直接播放或再次导出。`
+      : `已打开“${recording.title}”。可以下载任务包、导入译文或更换源 JSON。`
   );
 }
 
@@ -436,7 +565,9 @@ async function saveGeneratedResult(result) {
     source: result.source,
     timeline: result.timeline,
     batches: result.batches,
-    translationResults: keepTranslations ? previous.translationResults || {} : {}
+    translationResults: keepTranslations ? previous.translationResults || {} : {},
+    subtitleSegments: [],
+    sharedPackage: null
   };
   const stored = previous
     ? await saveTranslationRecording({
@@ -463,6 +594,7 @@ async function saveGeneratedResult(result) {
 }
 
 async function buildFromAutomaticDownload() {
+  // 未来自动来源接口：当前版本没有可见入口，也不会主动收集附件地址。
   if (!Number.isInteger(sourceTabId)) {
     throw new Error("没有关联的课程标签页，请返回课程页面后从插件弹窗重新打开设置");
   }
@@ -533,6 +665,115 @@ async function importTranslationResults(files) {
   ].filter(Boolean).join("；");
 }
 
+async function importResultsAcrossRecordings(files) {
+  // 未来跨录像批量导入接口：当前版本仅开放当前录像的多文件导入。
+  const selectedFiles = Array.from(files || []);
+  if (selectedFiles.length === 0) {
+    throw new Error("没有选择翻译结果文件");
+  }
+
+  const taskIndex = new Map();
+  for (const recording of catalog.recordings) {
+    for (const batch of recording.batches || []) {
+      const taskId = batch.taskPackage?.taskId;
+      if (!taskId) continue;
+      const matches = taskIndex.get(taskId) || [];
+      matches.push({ recording, batch });
+      taskIndex.set(taskId, matches);
+    }
+  }
+
+  const nextResultsByRecording = new Map();
+  const changedRecordingIds = new Set();
+  const failures = [];
+  let added = 0;
+  let replaced = 0;
+
+  for (const file of selectedFiles) {
+    try {
+      if (file.size > MAX_FILE_BYTES) {
+        throw new Error("文件超过 20 MB 安全上限");
+      }
+      let resultPackage;
+      try {
+        resultPackage = JSON.parse(await file.text());
+      } catch {
+        throw new Error("不是有效的 JSON");
+      }
+      const taskId = String(resultPackage?.taskId || "");
+      if (!taskId) {
+        throw new Error("缺少 taskId");
+      }
+      const matches = taskIndex.get(taskId) || [];
+      if (matches.length === 0) {
+        throw new Error("没有找到包含此 taskId 的录像");
+      }
+      if (matches.length > 1) {
+        const names = [...new Set(
+          matches.map(({ recording }) => recording.title)
+        )].slice(0, 3);
+        throw new Error(`taskId 同时属于多段录像：${names.join("、")}`);
+      }
+
+      const { recording, batch } = matches[0];
+      const normalized = validateTranslationResultPackage(
+        batch.taskPackage,
+        resultPackage
+      );
+      let nextResults = nextResultsByRecording.get(recording.id);
+      if (!nextResults) {
+        nextResults = { ...(recording.translationResults || {}) };
+        nextResultsByRecording.set(recording.id, nextResults);
+      }
+      if (nextResults[normalized.taskId]) replaced += 1;
+      else added += 1;
+      nextResults[normalized.taskId] = {
+        fileName: file.name,
+        importedAt: new Date().toISOString(),
+        resultPackage: normalized
+      };
+      changedRecordingIds.add(recording.id);
+    } catch (error) {
+      failures.push(`${file.name}：${error.message}`);
+    }
+  }
+
+  for (const recordingId of changedRecordingIds) {
+    const recording = catalog.recordings.find(
+      (item) => item.id === recordingId
+    );
+    await saveTranslationRecording(
+      {
+        ...recording,
+        translationResults: nextResultsByRecording.get(recordingId)
+      },
+      { makeCurrent: false }
+    );
+  }
+
+  if (changedRecordingIds.size > 0) {
+    await notifyProjectUpdated();
+    await refreshCatalog(selectedCourseId, selectedRecordingId);
+    const selected = currentRecording();
+    if (selected) {
+      renderResult(selected);
+    }
+  }
+
+  const summary = [
+    `已检查 ${selectedFiles.length} 个文件`,
+    changedRecordingIds.size
+      ? `更新 ${changedRecordingIds.size} 段录像`
+      : "没有录像被更新",
+    added ? `新增 ${added} 包` : "",
+    replaced ? `替换 ${replaced} 包` : "",
+    failures.length
+      ? `失败 ${failures.length} 个：${failures.slice(0, 3).join("；")}`
+      : ""
+  ].filter(Boolean).join("；");
+  courseManagerStatus.textContent = summary;
+}
+
 newCourseButton.addEventListener("click", async () => {
   const name = window.prompt("请输入新课程名称：", "新课程");
   if (!name?.trim()) return;
@@ -594,11 +835,48 @@ courseSelect.addEventListener("change", async () => {
 
 newRecordingButton.addEventListener("click", prepareNewRecording);
 
+sharedPackageInput.addEventListener("change", async () => {
+  setBusy(true);
+  courseManagerStatus.textContent =
+    "正在校验共享字幕包格式、时间轴和 SHA-256……";
+  try {
+    const [file] = sharedPackageInput.files || [];
+    const stored = await importSharedSubtitlePackage(file);
+    courseManagerStatus.textContent = stored
+      ? `已将共享字幕包导入为录像“${stored.title}”，可以直接在插件弹窗中选择使用。`
+      : "已取消导入共享字幕包。";
+  } catch (error) {
+    courseManagerStatus.textContent = `导入失败：${error.message}`;
+  } finally {
+    sharedPackageInput.value = "";
+    setBusy(false);
+  }
+});
+
 recordingList.addEventListener("click", async (event) => {
   const button = event.target.closest("button[data-recording-id]");
   if (!button) return;
   const id = button.dataset.recordingId;
   const recording = catalog.recordings.find((item) => item.id === id);
+  if (button.dataset.action === "export" && recording) {
+    button.disabled = true;
+    courseManagerStatus.textContent =
+      `正在检查录像“${recording.title}”的字幕完整性……`;
+    try {
+      const packageData = await exportRecordingSharePackage(recording);
+      courseManagerStatus.textContent =
+        `已导出“${recording.title}”：${packageData.recording.segmentCount} 个完整中英字幕片段。`;
+      button.textContent = "已导出";
+      window.setTimeout(() => {
+        button.textContent = "导出";
+      }, 1200);
+    } catch (error) {
+      courseManagerStatus.textContent = `无法导出：${error.message}`;
+    } finally {
+      button.disabled = false;
+    }
+    return;
+  }
   if (button.dataset.action === "rename" && recording) {
     const nextTitle = window.prompt("请输入新的录像名称：", recording.title);
     if (!nextTitle?.trim() || nextTitle.trim() === recording.title) return;
@@ -709,22 +987,6 @@ generateTaskButton.addEventListener("click", async () => {
   }
 });
 
-autoFetchButton.addEventListener("click", async () => {
-  setBusy(true);
-  setSourceState("working", "正在读取官网附件并生成任务包……");
-  try {
-    const result = await buildFromAutomaticDownload();
-    if (!recordingTitleInput.value.trim() || /^录像 \d+$/.test(recordingTitleInput.value.trim())) {
-      recordingTitleInput.value = result.source.originalFileName.replace(/\.json$/i, "");
-    }
-    await saveGeneratedResult(result);
-  } catch (error) {
-    setSourceState("error", error.message);
-  } finally {
-    setBusy(false);
-  }
-});
-
 taskBatchCount.addEventListener("change", () => {
   if (selectedSource) {
     setSourceState("ready", `将生成 ${taskBatchCount.value} 个任务包。`);
@@ -805,9 +1067,6 @@ async function initialize() {
     await openRecording(current.id);
   } else {
     prepareNewRecording();
-  }
-  if (!Number.isInteger(sourceTabId)) {
-    autoFetchButton.disabled = true;
   }
   try {
     const response = await chrome.runtime.sendMessage({ type: "ECST_GET_CACHE_INFO" });

@@ -1,11 +1,12 @@
 {
   "name": "edge-course-subtitle-translator",
-  "version": "0.4.2",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "vite build",
-    "dev": "vite"
+    "dev": "vite",
+    "package:extension": "vite build && node scripts/prepare-extension-package.mjs"
   },
   "dependencies": {
     "@huggingface/transformers": "3.8.1",

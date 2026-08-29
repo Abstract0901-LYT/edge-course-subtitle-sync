@@ -15,7 +15,8 @@ body {
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
 }
 
@@ -91,6 +92,15 @@ header p,
   border-radius: 15px;
   background: rgb(255 255 255 / 90%);
   box-shadow: 0 9px 28px rgb(46 63 101 / 8%);
+}
+
+.current-recording-card[data-inactive="true"] {
+  background: rgb(247 249 253 / 92%);
+}
+
+.current-recording-card[data-inactive="true"] select,
+.current-recording-card[data-inactive="true"] .recording-select-label {
+  opacity: 0.58;
 }
 
 .current-recording-card {
@@ -217,6 +227,40 @@ header p,
 .switch-row:has(input:disabled) {
   cursor: default;
   opacity: 0.52;
+}
+
+.subtitle-source-row {
+  display: grid;
+  gap: 9px;
+  padding: 12px 14px 14px;
+  border-top: 1px solid #edf0f6;
+}
+
+.subtitle-source-row strong,
+.subtitle-source-row small {
+  display: block;
+}
+
+.subtitle-source-row strong {
+  font-size: 14px;
+}
+
+.subtitle-source-row small {
+  margin-top: 3px;
+  color: #748096;
+  font-size: 11px;
+}
+
+.subtitle-source-row select {
+  width: 100%;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid #cdd8ef;
+  border-radius: 10px;
+  background: #fff;
+  color: #253a70;
+  font-size: 12px;
+  font-weight: 650;
 }
 
 .cache-card,

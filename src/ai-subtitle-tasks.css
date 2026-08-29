@@ -292,6 +292,10 @@ button:disabled,
   color: #34486f;
 }
 
+.instruction-box[hidden] {
+  display: none;
+}
+
 .instruction-box code {
   font-family: "Cascadia Code", Consolas, monospace;
   font-size: 12px;

@@ -19,7 +19,7 @@
         </button>
       </header>
 
-      <section class="current-recording-card" aria-labelledby="current-recording-heading">
+      <section id="current-recording-card" class="current-recording-card" aria-labelledby="current-recording-heading">
         <div class="recording-heading-row">
           <div>
             <span class="recording-course">本标签页</span>
@@ -51,27 +51,20 @@
           <span class="switch" aria-hidden="true"></span>
         </label>
 
-        <label class="switch-row child-setting">
+        <label class="subtitle-source-row" for="popup-subtitle-source">
           <span>
-            <strong>中文字幕</strong>
-            <small>显示当前录像的 AI 中文译文</small>
+            <strong>字幕来源</strong>
+            <small>选择已导入译文或本地实时翻译</small>
           </span>
-          <input id="chinese-toggle" type="checkbox" />
-          <span class="switch" aria-hidden="true"></span>
-        </label>
-
-        <label class="switch-row child-setting">
-          <span>
-            <strong>英文字幕</strong>
-            <small>显示播放器当前英文字幕</small>
-          </span>
-          <input id="english-toggle" type="checkbox" />
-          <span class="switch" aria-hidden="true"></span>
+          <select id="popup-subtitle-source">
+            <option value="package">翻译好的字幕包</option>
+            <option value="local-model">本地模型实时翻译</option>
+          </select>
         </label>
       </section>
 
       <p class="privacy-note">
-        当前选择只在本次 Edge 会话中保留。新增与管理请进入设置。
+        录像选择只在本次 Edge 会话中保留。新增与管理请进入设置。
       </p>
     </main>
 

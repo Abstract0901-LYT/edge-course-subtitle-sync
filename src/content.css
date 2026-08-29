@@ -40,6 +40,10 @@
   background: rgb(154 103 0 / 92%);
 }
 
+.ecst-subtitle-badge[data-state="translating"] {
+  background: rgb(154 103 0 / 92%);
+}
+
 .ecst-subtitle-badge[data-state="mismatch"],
 .ecst-subtitle-badge[data-state="error"] {
   background: rgb(164 42 42 / 92%);

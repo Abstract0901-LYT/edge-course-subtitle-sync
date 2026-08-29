@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Edge Course Subtitle Sync",
-  "version": "0.4.2",
-  "description": "Displays synchronized bilingual NTU Learn subtitles using free on-device English-to-Chinese translation.",
+  "version": "1.0.0",
+  "description": "Displays synchronized bilingual NTU Learn subtitles from imported translation packages or free on-device translation.",
   "permissions": [
     "storage",
     "offscreen",
