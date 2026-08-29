@@ -1,0 +1,49 @@
+{
+  "manifest_version": 3,
+  "name": "Edge Course Subtitle Sync",
+  "version": "0.4.1",
+  "description": "Displays synchronized bilingual NTU Learn subtitles using free on-device English-to-Chinese translation.",
+  "permissions": [
+    "storage",
+    "offscreen"
+  ],
+  "host_permissions": [
+    "https://*.kaltura.com/*",
+    "https://huggingface.co/*",
+    "https://*.huggingface.co/*",
+    "https://*.hf.co/*",
+    "https://*.xethub.hf.co/*"
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'self' https://*.kaltura.com https://huggingface.co https://*.huggingface.co https://*.hf.co https://*.xethub.hf.co"
+  },
+  "background": {
+    "service_worker": "dist/background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "课程双语字幕设置",
+    "default_popup": "dist/popup.html"
+  },
+  "options_ui": {
+    "page": "dist/translator-lab.html",
+    "open_in_tab": true
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://ntulearn.ntu.edu.sg/*",
+        "https://ntulearnv1.ntu.edu.sg/*",
+        "https://*.kaltura.com/*"
+      ],
+      "js": [
+        "src/content.js"
+      ],
+      "css": [
+        "src/content.css"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ]
+}

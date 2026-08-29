@@ -1,0 +1,297 @@
+:root {
+  color-scheme: light;
+  font-family: Inter, "Segoe UI", "Microsoft YaHei", sans-serif;
+  color: #172033;
+  background: #f3f6fb;
+  font-synthesis: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at top left, rgba(74, 108, 247, 0.14), transparent 36rem),
+    #f3f6fb;
+}
+
+button,
+textarea {
+  font: inherit;
+}
+
+.lab-shell {
+  width: min(880px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 56px 0 72px;
+}
+
+.hero {
+  margin-bottom: 28px;
+}
+
+.source-file-warning {
+  margin-bottom: 24px;
+  padding: 16px 18px;
+  border: 1px solid #e4a72f;
+  border-radius: 14px;
+  background: #fff6d8;
+  color: #654400;
+  line-height: 1.65;
+}
+
+.source-file-warning strong {
+  display: block;
+  margin-bottom: 3px;
+}
+
+.source-file-warning code {
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: rgba(101, 68, 0, 0.09);
+}
+
+.eyebrow,
+.section-label {
+  margin: 0 0 8px;
+  color: #4763d7;
+  font-size: 13px;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+h1,
+h2,
+p {
+  margin-top: 0;
+}
+
+h1 {
+  margin-bottom: 14px;
+  font-size: clamp(32px, 6vw, 52px);
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+}
+
+h2 {
+  margin-bottom: 0;
+  font-size: 22px;
+}
+
+.hero-copy,
+.status-message,
+.note-card,
+.timing-text {
+  color: #5a657a;
+  line-height: 1.7;
+}
+
+.hero-copy {
+  max-width: 720px;
+  font-size: 16px;
+}
+
+.status-card,
+.translate-card,
+.note-card,
+.diagnostics-card {
+  margin-top: 18px;
+  padding: 26px;
+  border: 1px solid #dce3f0;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 14px 38px rgba(37, 53, 87, 0.08);
+}
+
+.status-heading-row,
+.button-row,
+.progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.state-badge {
+  flex: 0 0 auto;
+  padding: 7px 11px;
+  border-radius: 999px;
+  background: #eef1f7;
+  color: #667085;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.state-badge[data-state="loading"] {
+  background: #fff4d8;
+  color: #805900;
+}
+
+.state-badge[data-state="ready"] {
+  background: #ddf7e8;
+  color: #146c3a;
+}
+
+.state-badge[data-state="error"] {
+  background: #ffe5e5;
+  color: #a52121;
+}
+
+.status-message {
+  margin: 20px 0;
+}
+
+.progress-track {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e9edf5;
+}
+
+.progress-bar {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #4a6cf7, #7d5df4);
+  transition: width 180ms ease;
+}
+
+.progress-meta {
+  min-height: 36px;
+  margin-top: 7px;
+  color: #6b7485;
+  font-size: 12px;
+}
+
+#progress-file {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.primary-button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
+  background: #243150;
+  color: #fff;
+  cursor: pointer;
+  font-weight: 720;
+  transition: transform 120ms ease, opacity 120ms ease;
+}
+
+.primary-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.primary-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.52;
+}
+
+.translate-card label {
+  display: block;
+  margin: 24px 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+textarea {
+  width: 100%;
+  resize: vertical;
+  padding: 14px 16px;
+  border: 1px solid #cfd7e6;
+  border-radius: 13px;
+  outline: none;
+  color: #182238;
+  background: #fbfcff;
+  line-height: 1.6;
+}
+
+textarea:focus {
+  border-color: #5975ea;
+  box-shadow: 0 0 0 3px rgba(74, 108, 247, 0.12);
+}
+
+.button-row {
+  justify-content: flex-start;
+  margin-top: 14px;
+}
+
+.output-block {
+  min-height: 100px;
+  margin-top: 20px;
+  padding: 18px;
+  border-radius: 14px;
+  background: #f5f7fc;
+}
+
+.output-label {
+  display: block;
+  margin-bottom: 9px;
+  color: #6a7386;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.output-block p {
+  margin-bottom: 0;
+  font-size: 19px;
+  line-height: 1.65;
+}
+
+.note-card h2 {
+  color: #27324a;
+  font-size: 17px;
+}
+
+.note-card ul {
+  margin-bottom: 0;
+  padding-left: 20px;
+}
+
+.diagnostics-card summary {
+  cursor: pointer;
+  color: #394760;
+  font-weight: 720;
+}
+
+.diagnostics-card pre {
+  max-height: 280px;
+  overflow: auto;
+  margin: 16px 0 0;
+  padding: 14px;
+  border-radius: 12px;
+  background: #172033;
+  color: #dbe5ff;
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+@media (max-width: 600px) {
+  .lab-shell {
+    width: min(100% - 20px, 880px);
+    padding-top: 32px;
+  }
+
+  .status-card,
+  .translate-card,
+  .note-card,
+  .diagnostics-card {
+    padding: 20px;
+    border-radius: 16px;
+  }
+
+  .status-heading-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

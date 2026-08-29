@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI 字幕任务</title>
+    <link rel="stylesheet" href="./src/ai-subtitle-tasks.css" />
+  </head>
+  <body>
+    <main class="task-shell">
+      <div id="source-file-warning" class="source-file-warning" role="alert" hidden>
+        <strong>当前不是扩展运行环境，自动获取功能不会工作。</strong>
+        请在 Edge 扩展页面重新加载扩展，再从插件弹窗打开本页面。
+      </div>
+
+      <header class="hero">
+        <p class="eyebrow">Edge Course Subtitle Sync</p>
+        <h1>AI 字幕任务</h1>
+        <p>
+          从官网时间戳生成约 20 分钟一包的精简翻译任务。AI 只负责翻译，分段和时间匹配由插件处理。
+        </p>
+      </header>
+
+      <section class="card source-card" aria-labelledby="source-heading">
+        <div class="section-heading">
+          <div>
+            <p class="step-label">第一步</p>
+            <h2 id="source-heading">获取官网字幕</h2>
+          </div>
+          <span id="source-state" class="state-badge" data-state="idle">等待获取</span>
+        </div>
+
+        <p id="source-message" class="status-message" aria-live="polite">
+          请先在课程页面打开官网的转录文件下载区域，然后点击自动获取。
+        </p>
+
+        <div class="button-row">
+          <button id="auto-fetch-button" class="primary-button" type="button">
+            自动获取并生成任务
+          </button>
+          <label class="secondary-button file-button">
+            手动选择官网 JSON
+            <input id="manual-file-input" type="file" accept="application/json,.json" />
+          </label>
+        </div>
+
+        <p class="privacy-note">
+          临时下载地址只在扩展后台内存中使用，不会写入任务包或本地存储。
+        </p>
+      </section>
+
+      <section id="result-card" class="card result-card" aria-labelledby="result-heading" hidden>
+        <div class="section-heading">
+          <div>
+            <p class="step-label">第二步</p>
+            <h2 id="result-heading">下载翻译任务包</h2>
+          </div>
+          <span id="batch-count" class="state-badge" data-state="ready">0 包</span>
+        </div>
+
+        <dl id="source-summary" class="source-summary"></dl>
+        <div id="batch-list" class="batch-list"></div>
+
+        <div class="instruction-box">
+          <strong>交给 AI 时只需发送：</strong>
+          <code>请严格执行这个任务包，只返回符合 outputContract 的 JSON 文件。</code>
+        </div>
+      </section>
+
+      <section class="card note-card">
+        <h2>本阶段暂不处理什么？</h2>
+        <p>这里只生成任务包。AI 译文的导入、保存和播放将在下一阶段接入。</p>
+      </section>
+    </main>
+
+    <script type="module" src="./src/ai-subtitle-tasks.js"></script>
+  </body>
+</html>

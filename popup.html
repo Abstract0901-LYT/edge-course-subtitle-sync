@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>课程双语字幕</title>
+    <link rel="stylesheet" href="./src/popup.css" />
+  </head>
+  <body>
+    <main class="popup-shell">
+      <header>
+        <span class="brand-mark">译</span>
+        <div>
+          <h1>课程双语字幕</h1>
+          <p>本地翻译 · 无需账号</p>
+        </div>
+      </header>
+
+      <section class="control-card" aria-label="字幕显示设置">
+        <label class="switch-row">
+          <span>
+            <strong>启用字幕</strong>
+            <small>控制整个字幕浮层</small>
+          </span>
+          <input id="enabled-toggle" type="checkbox" />
+          <span class="switch" aria-hidden="true"></span>
+        </label>
+
+        <label class="switch-row child-setting">
+          <span>
+            <strong>中文字幕</strong>
+            <small>本地模型实时翻译</small>
+          </span>
+          <input id="chinese-toggle" type="checkbox" />
+          <span class="switch" aria-hidden="true"></span>
+        </label>
+
+        <label class="switch-row child-setting">
+          <span>
+            <strong>英文字幕</strong>
+            <small>保留学校原始字幕</small>
+          </span>
+          <input id="english-toggle" type="checkbox" />
+          <span class="switch" aria-hidden="true"></span>
+        </label>
+      </section>
+
+      <section class="task-card" aria-labelledby="task-heading">
+        <div class="task-heading-row">
+          <div>
+            <h2 id="task-heading">AI 翻译任务</h2>
+            <p>上传官网时间戳 JSON，由插件分段并生成任务包。</p>
+          </div>
+          <span id="task-state" class="task-state" data-state="idle">未选择</span>
+        </div>
+
+        <label class="task-file-button">
+          选择官网 JSON
+          <input
+            id="task-file-input"
+            type="file"
+            accept="application/json,.json"
+          />
+        </label>
+        <p id="task-file-name" class="task-file-name">尚未选择文件</p>
+
+        <label class="task-count-row" for="task-batch-count">
+          <span>
+            <strong>分包数量</strong>
+            <small>按照英文词数均衡，优先在完整句子后分包</small>
+          </span>
+          <select id="task-batch-count" disabled>
+            <option value="1">1 包</option>
+            <option value="2">2 包</option>
+            <option value="3">3 包</option>
+            <option value="4">4 包</option>
+            <option value="5">5 包</option>
+            <option value="6">6 包</option>
+            <option value="7">7 包</option>
+            <option value="8">8 包</option>
+            <option value="9">9 包</option>
+            <option value="10">10 包</option>
+          </select>
+        </label>
+
+        <button id="generate-task-button" class="task-generate-button" type="button" disabled>
+          生成翻译任务包
+        </button>
+        <p id="task-status" class="task-status" aria-live="polite"></p>
+
+        <div id="task-result" class="task-result" hidden>
+          <div class="task-result-heading">
+            <strong id="task-result-count">0 个任务包</strong>
+            <span id="task-result-total">—</span>
+          </div>
+          <div class="task-import-row">
+            <label class="task-import-button">
+              导入 AI 翻译结果
+              <input
+                id="task-result-input"
+                type="file"
+                accept="application/json,.json"
+                multiple
+                disabled
+              />
+            </label>
+            <strong id="task-import-progress">已导入 0/0 包</strong>
+          </div>
+          <p id="task-import-status" class="task-import-status" aria-live="polite"></p>
+          <div id="task-batch-list" class="task-batch-list"></div>
+          <p class="task-instruction">
+            交给 AI 时发送：请严格执行这个任务包，只返回符合
+            <code>outputContract</code> 的 JSON 文件。
+          </p>
+        </div>
+      </section>
+
+      <section class="model-card" aria-labelledby="model-heading">
+        <div class="model-heading-row">
+          <div>
+            <h2 id="model-heading">本地翻译模型</h2>
+            <p id="model-message">正在读取模型状态……</p>
+          </div>
+          <span id="model-state" class="model-state" data-state="idle">未启动</span>
+        </div>
+        <div id="model-progress-track" class="model-progress-track" hidden>
+          <span id="model-progress-bar" class="model-progress-bar"></span>
+        </div>
+        <p id="model-details" class="model-details" aria-live="polite"></p>
+      </section>
+
+      <section class="cache-card" aria-labelledby="cache-heading">
+        <div>
+          <h2 id="cache-heading">本次会话译文缓存</h2>
+          <p><span id="cache-count">—</span> 条字幕，可减少重复翻译</p>
+        </div>
+        <button id="clear-cache-button" type="button">清除译文缓存</button>
+        <p id="cache-status" class="status-text" aria-live="polite"></p>
+      </section>
+
+      <button id="open-lab-button" class="secondary-button" type="button">
+        打开本地翻译实验页
+      </button>
+
+      <p class="privacy-note">字幕和翻译项目仅保存在本机；会话译文缓存会在关闭 Edge 后自动清空。</p>
+    </main>
+
+    <script type="module" src="./src/popup.js"></script>
+  </body>
+</html>

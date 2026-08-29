@@ -1,0 +1,25 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+secrets/
+
+# Browser captures and private course material
+*.har
+captures/
+private/
+/源文件/
+/翻译验证/
+/网页源码.txt
+/m3u8-response.txt
+/vtt-response.txt
+
+# Logs and operating-system files
+*.log
+.DS_Store
+Thumbs.db
+
+# Local JavaScript dependencies and generated extension assets
+/node_modules/
+/dist/
+/.pnpm-store/
