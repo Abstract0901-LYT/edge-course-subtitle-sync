@@ -182,8 +182,8 @@ async function refreshCandidateStatus() {
   if (!Number.isInteger(sourceTabId)) {
     autoFetchButton.disabled = true;
     setSourceState(
-      "error",
-      "没有关联的课程标签页。仍可使用“手动选择官网 JSON”。"
+      "idle",
+      "当前从设置入口打开。可以手动选择官网 JSON；自动获取需从课程页面关联打开。"
     );
     return;
   }

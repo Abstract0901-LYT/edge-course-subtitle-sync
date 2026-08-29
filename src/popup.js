@@ -23,7 +23,7 @@ const englishToggle = document.querySelector("#english-toggle");
 const clearCacheButton = document.querySelector("#clear-cache-button");
 const cacheCount = document.querySelector("#cache-count");
 const cacheStatus = document.querySelector("#cache-status");
-const openLabButton = document.querySelector("#open-lab-button");
+const openSettingsButton = document.querySelector("#open-settings-button");
 const taskFileInput = document.querySelector("#task-file-input");
 const taskFileName = document.querySelector("#task-file-name");
 const taskBatchCount = document.querySelector("#task-batch-count");
@@ -570,8 +570,8 @@ taskBatchList.addEventListener("click", (event) => {
   }
 });
 
-openLabButton.addEventListener("click", async () => {
-  await chrome.runtime.sendMessage({ type: "ECST_OPEN_LAB" });
+openSettingsButton.addEventListener("click", async () => {
+  await chrome.runtime.sendMessage({ type: "ECST_OPEN_SETTINGS" });
   window.close();
 });
 

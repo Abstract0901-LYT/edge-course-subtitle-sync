@@ -3,23 +3,101 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>AI 字幕任务</title>
+    <title>课程双语字幕设置</title>
     <link rel="stylesheet" href="./src/ai-subtitle-tasks.css" />
+    <link rel="stylesheet" href="./src/translator-lab.css" />
+    <link rel="stylesheet" href="./src/settings.css" />
   </head>
   <body>
-    <main class="task-shell">
+    <main class="settings-shell">
       <div id="source-file-warning" class="source-file-warning" role="alert" hidden>
-        <strong>当前不是扩展运行环境，自动获取功能不会工作。</strong>
-        请在 Edge 扩展页面重新加载扩展，再从插件弹窗打开本页面。
+        <strong>当前不是扩展运行环境，设置和模型功能不会工作。</strong>
+        请在 Edge 扩展页面重新加载扩展，再从插件弹窗的“设置”入口打开本页面。
       </div>
 
-      <header class="hero">
-        <p class="eyebrow">Edge Course Subtitle Sync</p>
-        <h1>AI 字幕任务</h1>
-        <p>
-          从官网时间戳生成约 20 分钟一包的精简翻译任务。AI 只负责翻译，分段和时间匹配由插件处理。
-        </p>
+      <header class="settings-hero">
+        <div>
+          <p class="eyebrow">Edge Course Subtitle Sync</p>
+          <h1>设置</h1>
+          <p>调整双语字幕外观，并集中使用字幕任务与本地模型实验工具。</p>
+        </div>
+        <nav class="settings-nav" aria-label="设置页面导航">
+          <a href="#subtitle-appearance">字幕外观</a>
+          <a href="#ai-task-tools">AI 字幕任务</a>
+          <a href="#local-model-tools">本地模型</a>
+        </nav>
       </header>
+
+      <section id="subtitle-appearance" class="card settings-card appearance-card" aria-labelledby="appearance-heading">
+        <div class="section-heading">
+          <div>
+            <p class="step-label">字幕外观</p>
+            <h2 id="appearance-heading">中英文显示样式</h2>
+          </div>
+          <span id="appearance-state" class="state-badge" data-state="ready">自动保存</span>
+        </div>
+
+        <p class="settings-description">
+          英文字幕显示在上方，中文字幕显示在下方；两种字幕始终使用相同字号。
+        </p>
+
+        <div class="appearance-layout">
+          <div class="appearance-controls">
+            <label class="range-setting" for="subtitle-font-size">
+              <span>
+                <strong>字幕字号</strong>
+                <small>同时调整中英文字幕</small>
+              </span>
+              <output id="subtitle-font-size-output" for="subtitle-font-size">28 px</output>
+            </label>
+            <input id="subtitle-font-size" type="range" min="16" max="48" step="1" value="28" />
+
+            <div class="color-settings">
+              <label class="color-setting" for="english-subtitle-color">
+                <span>
+                  <strong>英文颜色</strong>
+                  <small id="english-color-value">#F2F5FF</small>
+                </span>
+                <input id="english-subtitle-color" type="color" value="#f2f5ff" />
+              </label>
+
+              <label class="color-setting" for="chinese-subtitle-color">
+                <span>
+                  <strong>中文颜色</strong>
+                  <small id="chinese-color-value">#FFFFFF</small>
+                </span>
+                <input id="chinese-subtitle-color" type="color" value="#ffffff" />
+              </label>
+            </div>
+
+            <div class="settings-actions">
+              <button id="reset-appearance-button" class="secondary-button" type="button">
+                恢复默认设置
+              </button>
+              <span id="appearance-status" class="save-status" aria-live="polite"></span>
+            </div>
+          </div>
+
+          <div class="subtitle-preview" aria-label="字幕样式预览">
+            <span class="preview-label">实时预览</span>
+            <div class="preview-stage">
+              <span id="english-subtitle-preview" class="preview-subtitle-line preview-english">
+                Linear models help us describe relationships in data.
+              </span>
+              <span id="chinese-subtitle-preview" class="preview-subtitle-line preview-chinese">
+                线性模型帮助我们描述数据之间的关系。
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="ai-task-tools" class="settings-section" aria-labelledby="ai-task-heading">
+        <div class="settings-section-intro">
+          <p class="step-label">工具</p>
+          <h2 id="ai-task-heading">AI 字幕任务</h2>
+          <p>保留原有任务页功能，用于从官网时间戳生成纯翻译任务包。</p>
+        </div>
 
       <section class="card source-card" aria-labelledby="source-heading">
         <div class="section-heading">
@@ -68,11 +146,84 @@
       </section>
 
       <section class="card note-card">
-        <h2>本阶段暂不处理什么？</h2>
-        <p>这里只生成任务包。AI 译文的导入、保存和播放将在下一阶段接入。</p>
+        <h2>译文在哪里导入？</h2>
+        <p>任务包下载后交给 AI 翻译；生成的中文结果仍在插件弹窗中导入和管理。</p>
+      </section>
+      </section>
+
+      <section id="local-model-tools" class="settings-section" aria-labelledby="local-model-heading">
+        <div class="settings-section-intro">
+          <p class="step-label">实验工具</p>
+          <h2 id="local-model-heading">本地 AI 模型实验</h2>
+          <p>模型在浏览器扩展内运行；首次使用需要下载公开模型，之后会从本地缓存加载。</p>
+        </div>
+
+        <section class="status-card" aria-labelledby="model-heading">
+          <div class="status-heading-row">
+            <div>
+              <p class="section-label">第一步</p>
+              <h2 id="model-heading">准备翻译模型</h2>
+            </div>
+            <span id="model-state" class="state-badge" data-state="idle">尚未初始化</span>
+          </div>
+
+          <p id="status-message" class="status-message">
+            点击下方按钮后，将下载并缓存 OPUS-MT 英中量化模型。浏览器只会获取当前需要的文件。
+          </p>
+
+          <div class="progress-track" aria-label="模型下载进度">
+            <div id="progress-bar" class="progress-bar" style="width: 0%"></div>
+          </div>
+          <div class="progress-meta">
+            <span id="progress-text">等待开始</span>
+            <span id="progress-file"></span>
+          </div>
+
+          <button id="initialize-button" class="primary-button" type="button">
+            下载并初始化模型
+          </button>
+        </section>
+
+        <section class="translate-card" aria-labelledby="translate-heading">
+          <div>
+            <p class="section-label">第二步</p>
+            <h2 id="translate-heading">翻译一条课程字幕</h2>
+          </div>
+
+          <label for="source-text">英文字幕</label>
+          <textarea id="source-text" rows="5">Light travels through the optical fiber without leaking at the edge.</textarea>
+
+          <div class="button-row">
+            <button id="translate-button" class="primary-button" type="button" disabled>
+              翻译成中文
+            </button>
+            <span id="timing-text" class="timing-text"></span>
+          </div>
+
+          <div class="output-block" aria-live="polite">
+            <span class="output-label">中文结果</span>
+            <p id="translation-output">模型准备完成后，可以在这里测试。</p>
+          </div>
+        </section>
+
+        <section class="note-card">
+          <h2>实验用途</h2>
+          <ul>
+            <li>验证不同电脑能否免账号下载公开模型。</li>
+            <li>检查 Edge 是否能在本地稳定完成英译中。</li>
+            <li>测量单条短字幕的本地翻译耗时。</li>
+          </ul>
+        </section>
+
+        <details class="diagnostics-card">
+          <summary>查看诊断信息</summary>
+          <pre id="diagnostics-log">等待模型操作……</pre>
+        </details>
       </section>
     </main>
 
+    <script type="module" src="./src/settings.js"></script>
     <script type="module" src="./src/ai-subtitle-tasks.js"></script>
+    <script type="module" src="./src/translator-lab.js"></script>
   </body>
 </html>

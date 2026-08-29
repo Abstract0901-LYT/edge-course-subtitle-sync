@@ -20,13 +20,49 @@
   const DEFAULT_SETTINGS = {
     enabled: true,
     showChinese: true,
-    showEnglish: true
+    showEnglish: true,
+    subtitleFontSize: 28,
+    englishSubtitleColor: "#f2f5ff",
+    chineseSubtitleColor: "#ffffff"
   };
+  const BOOLEAN_SETTING_KEYS = ["enabled", "showChinese", "showEnglish"];
+  const MIN_SUBTITLE_FONT_SIZE = 16;
+  const MAX_SUBTITLE_FONT_SIZE = 48;
+
+  function normalizeSubtitleFontSize(value) {
+    const number = Number(value);
+    if (!Number.isFinite(number)) {
+      return DEFAULT_SETTINGS.subtitleFontSize;
+    }
+    return Math.round(Math.min(MAX_SUBTITLE_FONT_SIZE, Math.max(MIN_SUBTITLE_FONT_SIZE, number)));
+  }
+
+  function normalizeSubtitleColor(value, fallback) {
+    const text = String(value || "").trim().toLowerCase();
+    return /^#[0-9a-f]{6}$/.test(text) ? text : fallback;
+  }
+
+  function normalizeSettings(candidate = {}) {
+    return {
+      enabled: candidate.enabled !== false,
+      showChinese: candidate.showChinese !== false,
+      showEnglish: candidate.showEnglish !== false,
+      subtitleFontSize: normalizeSubtitleFontSize(candidate.subtitleFontSize),
+      englishSubtitleColor: normalizeSubtitleColor(
+        candidate.englishSubtitleColor,
+        DEFAULT_SETTINGS.englishSubtitleColor
+      ),
+      chineseSubtitleColor: normalizeSubtitleColor(
+        candidate.chineseSubtitleColor,
+        DEFAULT_SETTINGS.chineseSubtitleColor
+      )
+    };
+  }
 
   if (document.documentElement.hasAttribute(SCRIPT_MARKER)) {
     return;
   }
-  document.documentElement.setAttribute(SCRIPT_MARKER, "0.4.1");
+  document.documentElement.setAttribute(SCRIPT_MARKER, "0.4.2");
 
   let activeVideo = null;
   let activeTrack = null;
@@ -189,6 +225,15 @@
     );
   }
 
+  function applySubtitleAppearance() {
+    if (!overlay) {
+      return;
+    }
+    overlay.style.setProperty("--ecst-subtitle-font-size", `${settings.subtitleFontSize}px`);
+    overlay.style.setProperty("--ecst-english-color", settings.englishSubtitleColor);
+    overlay.style.setProperty("--ecst-chinese-color", settings.chineseSubtitleColor);
+  }
+
   function applyTranslationState() {
     if (!statusBadge) {
       return;
@@ -221,19 +266,20 @@
     overlay.id = OVERLAY_ID;
     overlay.hidden = true;
     overlay.setAttribute("aria-live", "off");
-    overlay.setAttribute("data-version", "0.4.1");
+    overlay.setAttribute("data-version", "0.4.2");
 
     statusBadge = document.createElement("span");
     statusBadge.className = "ecst-subtitle-badge";
     applyTranslationState();
 
-    chineseText = document.createElement("span");
-    chineseText.className = "ecst-subtitle-line ecst-subtitle-chinese";
-
     englishText = document.createElement("span");
     englishText.className = "ecst-subtitle-line ecst-subtitle-english";
 
-    overlay.append(statusBadge, chineseText, englishText);
+    chineseText = document.createElement("span");
+    chineseText.className = "ecst-subtitle-line ecst-subtitle-chinese";
+
+    overlay.append(statusBadge, englishText, chineseText);
+    applySubtitleAppearance();
     host.appendChild(overlay);
     return true;
   }
@@ -540,7 +586,7 @@
     try {
       const response = await chrome.runtime.sendMessage({ type: "ECST_GET_SETTINGS" });
       if (response?.ok) {
-        settings = { ...DEFAULT_SETTINGS, ...response.settings };
+        settings = normalizeSettings(response.settings);
       }
     } catch (error) {
       console.warn("[ECST] Could not load subtitle settings; using defaults.", error);
@@ -557,14 +603,36 @@
     }
 
     let changed = false;
-    for (const key of Object.keys(DEFAULT_SETTINGS)) {
+    for (const key of BOOLEAN_SETTING_KEYS) {
       if (changes[key]) {
         settings[key] = changes[key].newValue !== false;
         changed = true;
       }
     }
 
+    if (changes.subtitleFontSize) {
+      settings.subtitleFontSize = normalizeSubtitleFontSize(
+        changes.subtitleFontSize.newValue
+      );
+      changed = true;
+    }
+    if (changes.englishSubtitleColor) {
+      settings.englishSubtitleColor = normalizeSubtitleColor(
+        changes.englishSubtitleColor.newValue,
+        DEFAULT_SETTINGS.englishSubtitleColor
+      );
+      changed = true;
+    }
+    if (changes.chineseSubtitleColor) {
+      settings.chineseSubtitleColor = normalizeSubtitleColor(
+        changes.chineseSubtitleColor.newValue,
+        DEFAULT_SETTINGS.chineseSubtitleColor
+      );
+      changed = true;
+    }
+
     if (changed) {
+      applySubtitleAppearance();
       syncNativeSubtitlesVisibility();
       currentCueKey = "";
       currentImportedSegmentKey = "";

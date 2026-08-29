@@ -31,6 +31,24 @@ header {
   gap: 11px;
 }
 
+.header-settings-button {
+  min-height: 34px;
+  margin-left: auto;
+  padding: 0 13px;
+  border: 1px solid #cdd8ef;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 86%);
+  color: #294dab;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.header-settings-button:hover {
+  border-color: #9eb1df;
+  background: #fff;
+}
+
 .brand-mark {
   display: grid;
   width: 42px;

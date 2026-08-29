@@ -1,4 +1,7 @@
 #ecst-subtitle-overlay {
+  --ecst-subtitle-font-size: 28px;
+  --ecst-english-color: #f2f5ff;
+  --ecst-chinese-color: #fff;
   position: absolute;
   right: 8%;
   bottom: 14%;
@@ -54,12 +57,13 @@
 }
 
 .ecst-subtitle-chinese {
-  font: 650 clamp(20px, 2.35vw, 36px)/1.35 "Microsoft YaHei", "Segoe UI", sans-serif;
+  color: var(--ecst-chinese-color);
+  font: 650 var(--ecst-subtitle-font-size)/1.3 "Microsoft YaHei", "Segoe UI", sans-serif;
 }
 
 .ecst-subtitle-english {
-  color: #f2f5ff;
-  font: 550 clamp(15px, 1.65vw, 26px)/1.3 "Segoe UI", sans-serif;
+  color: var(--ecst-english-color);
+  font: 550 var(--ecst-subtitle-font-size)/1.3 "Segoe UI", sans-serif;
 }
 
 .ecst-subtitle-line[hidden] {
@@ -71,13 +75,5 @@
     right: 3%;
     bottom: 12%;
     left: 3%;
-  }
-
-  .ecst-subtitle-chinese {
-    font-size: clamp(18px, 4.5vw, 26px);
-  }
-
-  .ecst-subtitle-english {
-    font-size: clamp(14px, 3.6vw, 21px);
   }
 }

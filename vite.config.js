@@ -10,7 +10,6 @@ export default defineConfig({
     rollupOptions: {
       input: {
         "ai-subtitle-tasks": resolve(process.cwd(), "ai-subtitle-tasks.html"),
-        "translator-lab": resolve(process.cwd(), "translator-lab.html"),
         popup: resolve(process.cwd(), "popup.html"),
         offscreen: resolve(process.cwd(), "offscreen.html"),
         background: resolve(process.cwd(), "src/extension-background.js")

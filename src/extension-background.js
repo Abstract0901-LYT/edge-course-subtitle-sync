@@ -13,8 +13,13 @@ const ATTACHMENT_CANDIDATE_TTL_MS = 2 * 60 * 60 * 1000;
 const DEFAULT_SETTINGS = {
   enabled: true,
   showChinese: true,
-  showEnglish: true
+  showEnglish: true,
+  subtitleFontSize: 28,
+  englishSubtitleColor: "#f2f5ff",
+  chineseSubtitleColor: "#ffffff"
 };
+const MIN_SUBTITLE_FONT_SIZE = 16;
+const MAX_SUBTITLE_FONT_SIZE = 48;
 
 const translationCache = new Map();
 const pendingByText = new Map();
@@ -439,8 +444,30 @@ async function getSettings() {
   return {
     enabled: stored.enabled !== false,
     showChinese: stored.showChinese !== false,
-    showEnglish: stored.showEnglish !== false
+    showEnglish: stored.showEnglish !== false,
+    subtitleFontSize: normalizeSubtitleFontSize(stored.subtitleFontSize),
+    englishSubtitleColor: normalizeSubtitleColor(
+      stored.englishSubtitleColor,
+      DEFAULT_SETTINGS.englishSubtitleColor
+    ),
+    chineseSubtitleColor: normalizeSubtitleColor(
+      stored.chineseSubtitleColor,
+      DEFAULT_SETTINGS.chineseSubtitleColor
+    )
   };
+}
+
+function normalizeSubtitleFontSize(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) {
+    return DEFAULT_SETTINGS.subtitleFontSize;
+  }
+  return Math.round(Math.min(MAX_SUBTITLE_FONT_SIZE, Math.max(MIN_SUBTITLE_FONT_SIZE, number)));
+}
+
+function normalizeSubtitleColor(value, fallback) {
+  const text = String(value || "").trim().toLowerCase();
+  return /^#[0-9a-f]{6}$/.test(text) ? text : fallback;
 }
 
 function enqueueTranslation(text, priority = "prefetch") {
@@ -522,12 +549,7 @@ async function translateWithCache(text, priority) {
 }
 
 chrome.runtime.onInstalled.addListener(async () => {
-  const stored = await chrome.storage.local.get(DEFAULT_SETTINGS);
-  await chrome.storage.local.set({
-    enabled: stored.enabled !== false,
-    showChinese: stored.showChinese !== false,
-    showEnglish: stored.showEnglish !== false
-  });
+  await chrome.storage.local.set(await getSettings());
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -589,7 +611,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return;
     }
 
-    if (type === "ECST_OPEN_LAB") {
+    if (type === "ECST_OPEN_SETTINGS" || type === "ECST_OPEN_LAB") {
       await chrome.runtime.openOptionsPage();
       sendResponse({ ok: true });
       return;

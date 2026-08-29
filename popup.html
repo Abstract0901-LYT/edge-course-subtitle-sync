@@ -12,8 +12,11 @@
         <span class="brand-mark">译</span>
         <div>
           <h1>课程双语字幕</h1>
-          <p>本地翻译 · 无需账号</p>
+          <p>双语字幕 · 本机保存</p>
         </div>
+        <button id="open-settings-button" class="header-settings-button" type="button">
+          设置
+        </button>
       </header>
 
       <section class="control-card" aria-label="字幕显示设置">
@@ -29,7 +32,7 @@
         <label class="switch-row child-setting">
           <span>
             <strong>中文字幕</strong>
-            <small>本地模型实时翻译</small>
+            <small>显示已导入的 AI 中文译文</small>
           </span>
           <input id="chinese-toggle" type="checkbox" />
           <span class="switch" aria-hidden="true"></span>
@@ -38,7 +41,7 @@
         <label class="switch-row child-setting">
           <span>
             <strong>英文字幕</strong>
-            <small>保留学校原始字幕</small>
+            <small>显示播放器当前英文字幕</small>
           </span>
           <input id="english-toggle" type="checkbox" />
           <span class="switch" aria-hidden="true"></span>
@@ -137,10 +140,6 @@
         <button id="clear-cache-button" type="button">清除译文缓存</button>
         <p id="cache-status" class="status-text" aria-live="polite"></p>
       </section>
-
-      <button id="open-lab-button" class="secondary-button" type="button">
-        打开本地翻译实验页
-      </button>
 
       <p class="privacy-note">字幕和翻译项目仅保存在本机；会话译文缓存会在关闭 Edge 后自动清空。</p>
     </main>
