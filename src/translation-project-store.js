@@ -150,7 +150,15 @@ function openDatabase() {
           };
         }
       };
-      request.onsuccess = () => resolve(request.result);
+      request.onsuccess = () => {
+        const database = request.result;
+        // 其他页面发起 schema 升级时主动让路，否则升级会一直卡在 onblocked。
+        database.onversionchange = () => {
+          database.close();
+          databasePromise = null;
+        };
+        resolve(database);
+      };
       request.onerror = () => {
         databasePromise = null;
         reject(request.error || new Error("无法打开本地课程数据库"));
@@ -253,13 +261,6 @@ export async function getRecording(id) {
   await ensureCatalogReady();
   return id
     ? requestResult(RECORDING_STORE, (store) => store.get(String(id)))
-    : null;
-}
-
-export async function getCurrentRecording() {
-  const catalog = await getCourseCatalog();
-  return catalog.currentRecordingId
-    ? getRecording(catalog.currentRecordingId)
     : null;
 }
 
@@ -441,29 +442,4 @@ export async function deleteCourse(courseId) {
       });
     }
   );
-}
-
-// 兼容旧调用：旧的“当前项目”现在指向当前录像。
-export const getCurrentTranslationProject = getCurrentRecording;
-
-export async function saveCurrentTranslationProject(project) {
-  const current = await getCurrentRecording();
-  if (current) {
-    return saveTranslationRecording({
-      ...current,
-      ...project,
-      id: current.id,
-      courseId: current.courseId
-    });
-  }
-  return createTranslationRecording({
-    courseId: UNCATEGORIZED_ID,
-    title: recordingTitle(project),
-    project
-  });
-}
-
-export async function clearCurrentTranslationProject() {
-  const current = await getCurrentRecording();
-  if (current) await deleteRecording(current.id);
 }

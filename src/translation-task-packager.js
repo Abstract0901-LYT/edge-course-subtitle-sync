@@ -657,6 +657,7 @@ export async function createTranslationTaskBatches(records, options = {}) {
       wordCount: words.length,
       segmentCount: segments.length,
       durationMs: words.at(-1).e - words[0].s,
+      segmentationVersion: SEGMENTATION_VERSION,
       batchingMode: requestedBatchCount === null
         ? "target-duration"
         : "fixed-count-balanced-words",

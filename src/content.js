@@ -1,3 +1,11 @@
+import {
+  DEFAULT_SUBTITLE_SETTINGS,
+  normalizeSubtitleColor,
+  normalizeSubtitleFontSize,
+  normalizeSubtitleSettings,
+  normalizeSubtitleSource
+} from "./subtitle-settings.js";
+
 (() => {
   "use strict";
 
@@ -5,11 +13,11 @@
   const OVERLAY_ID = "ecst-subtitle-overlay";
   const HOST_CLASS = "ecst-overlay-host";
   const NATIVE_SUBTITLES_HIDDEN_CLASS = "ecst-native-subtitles-hidden";
-  const KALTURA_ATTACHMENT_PATH = "/attachment_attachmentasset/action/serve/";
   const ENGLISH_LANGUAGE = "en";
   const CHINESE_SUBTITLE_LEAD_MS = 500;
   const CHINESE_SUBTITLE_TRAIL_MS = 500;
   const TIMELINE_OVERRUN_TOLERANCE_MS = 2 * 60 * 1000;
+  const EXTENSION_VERSION = chrome.runtime.getManifest().version;
   const TRANSLATION_STATUS_LABELS = {
     idle: "等待 AI 译文",
     translating: "本地模型翻译中",
@@ -19,56 +27,11 @@
     mismatch: "字幕项目与视频不匹配",
     error: "中文字幕不可用"
   };
-  const DEFAULT_SETTINGS = {
-    enabled: true,
-    showChinese: true,
-    showEnglish: true,
-    subtitleSource: "package",
-    subtitleFontSize: 28,
-    englishSubtitleColor: "#f2f5ff",
-    chineseSubtitleColor: "#ffffff"
-  };
-  const BOOLEAN_SETTING_KEYS = ["enabled"];
-  const MIN_SUBTITLE_FONT_SIZE = 16;
-  const MAX_SUBTITLE_FONT_SIZE = 48;
-
-  function normalizeSubtitleFontSize(value) {
-    const number = Number(value);
-    if (!Number.isFinite(number)) {
-      return DEFAULT_SETTINGS.subtitleFontSize;
-    }
-    return Math.round(Math.min(MAX_SUBTITLE_FONT_SIZE, Math.max(MIN_SUBTITLE_FONT_SIZE, number)));
-  }
-
-  function normalizeSubtitleColor(value, fallback) {
-    const text = String(value || "").trim().toLowerCase();
-    return /^#[0-9a-f]{6}$/.test(text) ? text : fallback;
-  }
-
-  function normalizeSettings(candidate = {}) {
-    return {
-      enabled: candidate.enabled !== false,
-      showChinese: true,
-      showEnglish: true,
-      subtitleSource: candidate.subtitleSource === "local-model"
-        ? "local-model"
-        : "package",
-      subtitleFontSize: normalizeSubtitleFontSize(candidate.subtitleFontSize),
-      englishSubtitleColor: normalizeSubtitleColor(
-        candidate.englishSubtitleColor,
-        DEFAULT_SETTINGS.englishSubtitleColor
-      ),
-      chineseSubtitleColor: normalizeSubtitleColor(
-        candidate.chineseSubtitleColor,
-        DEFAULT_SETTINGS.chineseSubtitleColor
-      )
-    };
-  }
 
   if (document.documentElement.hasAttribute(SCRIPT_MARKER)) {
     return;
   }
-  document.documentElement.setAttribute(SCRIPT_MARKER, "1.0.0");
+  document.documentElement.setAttribute(SCRIPT_MARKER, EXTENSION_VERSION);
 
   let activeVideo = null;
   let activeTrack = null;
@@ -77,7 +40,7 @@
   let chineseText = null;
   let englishText = null;
   let scanScheduled = false;
-  let currentCueKey = "";
+  let cachedCueState = null;
   let currentImportedSegmentKey = "";
   let translationState = "idle";
   let importedBoundaryTimer = 0;
@@ -88,83 +51,8 @@
   let localTranslationGeneration = 0;
   let localTranslationInFlight = false;
   let localDesiredCue = { key: "", text: "" };
-  let lastAttachmentFingerprint = "";
-  let settings = { ...DEFAULT_SETTINGS };
+  let settings = { ...DEFAULT_SUBTITLE_SETTINGS };
   const observedTrackLists = new WeakSet();
-
-  function getNearbyAttachmentText(anchor) {
-    let element = anchor;
-    let fallback = "";
-
-    for (let level = 0; level < 6 && element; level += 1) {
-      const text = String(element.innerText || element.textContent || "")
-        .replace(/\s+/g, " ")
-        .trim();
-
-      if (text && !fallback) {
-        fallback = text;
-      }
-      if (text && /\b(?:json|txt)\b|transcript|caption|字幕|转录/i.test(text)) {
-        return text.slice(0, 240);
-      }
-
-      element = element.parentElement;
-    }
-
-    return fallback.slice(0, 240);
-  }
-
-  function findKalturaAttachmentCandidates() {
-    const candidates = [];
-
-    for (const anchor of document.querySelectorAll("a[href]")) {
-      let url;
-      try {
-        url = new URL(anchor.href);
-      } catch {
-        continue;
-      }
-
-      if (
-        url.protocol !== "https:" ||
-        !url.hostname.endsWith(".kaltura.com") ||
-        !url.pathname.includes(KALTURA_ATTACHMENT_PATH) ||
-        !url.searchParams.has("ks")
-      ) {
-        continue;
-      }
-
-      const pathMatch = url.pathname.match(/\/attachmentAssetId\/([^/]+)/i);
-      candidates.push({
-        url: url.href,
-        entryId: String(anchor.dataset.entryId || "").slice(0, 80),
-        attachmentId: String(
-          anchor.dataset.attachmentId || pathMatch?.[1] || ""
-        ).slice(0, 80),
-        nearbyText: getNearbyAttachmentText(anchor),
-        frameTitle: String(document.title || "").slice(0, 160)
-      });
-    }
-
-    return candidates;
-  }
-
-  function reportAttachmentCandidates() {
-    const candidates = findKalturaAttachmentCandidates();
-    const fingerprint = JSON.stringify(candidates);
-
-    if (fingerprint === lastAttachmentFingerprint) {
-      return;
-    }
-
-    lastAttachmentFingerprint = fingerprint;
-    void chrome.runtime.sendMessage({
-      type: "ECST_REGISTER_ATTACHMENT_CANDIDATES",
-      candidates
-    }).catch(() => {
-      // 扩展重新加载或页面关闭时无需向课程页面显示错误。
-    });
-  }
 
   function normalizeCueText(text) {
     return String(text ?? "")
@@ -276,7 +164,7 @@
     overlay.id = OVERLAY_ID;
     overlay.hidden = true;
     overlay.setAttribute("aria-live", "off");
-    overlay.setAttribute("data-version", "1.0.0");
+    overlay.setAttribute("data-version", EXTENSION_VERSION);
 
     statusBadge = document.createElement("span");
     statusBadge.className = "ecst-subtitle-badge";
@@ -294,7 +182,17 @@
     return true;
   }
 
+  // activeCues 只在 cuechange 时变化，因此结果可以缓存到下一次 cuechange，
+  // 让 timeupdate 和边界定时器触发的重绘不必反复拼接 cue 字符串。
+  function invalidateCueState() {
+    cachedCueState = null;
+  }
+
   function getActiveCueState() {
+    if (cachedCueState) {
+      return cachedCueState;
+    }
+
     const cues = Array.from(activeTrack?.activeCues || []);
     const text = cues
       .map((cue) => normalizeCueText(cue.text))
@@ -304,7 +202,8 @@
       ? cues.map((cue) => `${cue.startTime}:${cue.endTime}:${normalizeCueText(cue.text)}`).join("|")
       : "";
 
-    return { text, key };
+    cachedCueState = { text, key };
+    return cachedCueState;
   }
 
   function isImportedProjectDurationMatch(video) {
@@ -479,8 +378,7 @@
 
     const hasVisibleLine = Boolean(
       settings.enabled &&
-      ((settings.showChinese && chineseText?.textContent) ||
-        (settings.showEnglish && englishText?.textContent))
+      (chineseText?.textContent || englishText?.textContent)
     );
     overlay.hidden = !hasVisibleLine;
   }
@@ -590,10 +488,7 @@
     const cue = getActiveCueState();
     if (settings.subtitleSource === "local-model") {
       renderLocalModelCue(cue);
-      currentCueKey = cue.key;
-      englishText.textContent = settings.enabled && settings.showEnglish ? cue.text : "";
-      chineseText.hidden = !settings.showChinese;
-      englishText.hidden = !settings.showEnglish;
+      englishText.textContent = settings.enabled ? cue.text : "";
       updateOverlayVisibility();
       return;
     }
@@ -628,17 +523,19 @@
       setTranslationState(nextTranslationState);
     }
 
-    currentCueKey = cue.key;
-    englishText.textContent = settings.enabled && settings.showEnglish ? cue.text : "";
-    chineseText.hidden = !settings.showChinese;
-    englishText.hidden = !settings.showEnglish;
+    englishText.textContent = settings.enabled ? cue.text : "";
     updateOverlayVisibility();
     scheduleImportedBoundaryRender();
   }
 
+  function handleCueChange() {
+    invalidateCueState();
+    renderActiveCues();
+  }
+
   function detachTrack() {
     if (activeTrack) {
-      activeTrack.removeEventListener("cuechange", renderActiveCues);
+      activeTrack.removeEventListener("cuechange", handleCueChange);
     }
     if (activeVideo) {
       activeVideo.removeEventListener("seeked", renderActiveCues);
@@ -653,7 +550,7 @@
     window.clearTimeout(importedBoundaryTimer);
     importedBoundaryTimer = 0;
     resetLocalTranslation();
-    currentCueKey = "";
+    invalidateCueState();
     currentImportedSegmentKey = "";
     translationState = "idle";
     activeTrack = null;
@@ -666,9 +563,10 @@
     detachTrack();
     activeVideo = video;
     activeTrack = track;
+    invalidateCueState();
     syncNativeSubtitlesVisibility();
 
-    track.addEventListener("cuechange", renderActiveCues);
+    track.addEventListener("cuechange", handleCueChange);
     video.addEventListener("seeked", renderActiveCues);
     video.addEventListener("timeupdate", renderActiveCues);
     video.addEventListener("loadedmetadata", renderActiveCues);
@@ -715,7 +613,7 @@
     try {
       const response = await chrome.runtime.sendMessage({ type: "ECST_GET_SETTINGS" });
       if (response?.ok) {
-        settings = normalizeSettings(response.settings);
+        settings = normalizeSubtitleSettings(response.settings);
       }
     } catch (error) {
       console.warn("[ECST] Could not load subtitle settings; using defaults.", error);
@@ -732,13 +630,10 @@
     }
 
     let changed = false;
-    for (const key of BOOLEAN_SETTING_KEYS) {
-      if (changes[key]) {
-        settings[key] = changes[key].newValue !== false;
-        changed = true;
-      }
+    if (changes.enabled) {
+      settings.enabled = changes.enabled.newValue !== false;
+      changed = true;
     }
-
     if (changes.subtitleFontSize) {
       settings.subtitleFontSize = normalizeSubtitleFontSize(
         changes.subtitleFontSize.newValue
@@ -748,21 +643,21 @@
     if (changes.englishSubtitleColor) {
       settings.englishSubtitleColor = normalizeSubtitleColor(
         changes.englishSubtitleColor.newValue,
-        DEFAULT_SETTINGS.englishSubtitleColor
+        DEFAULT_SUBTITLE_SETTINGS.englishSubtitleColor
       );
       changed = true;
     }
     if (changes.chineseSubtitleColor) {
       settings.chineseSubtitleColor = normalizeSubtitleColor(
         changes.chineseSubtitleColor.newValue,
-        DEFAULT_SETTINGS.chineseSubtitleColor
+        DEFAULT_SUBTITLE_SETTINGS.chineseSubtitleColor
       );
       changed = true;
     }
     if (changes.subtitleSource) {
-      settings.subtitleSource = changes.subtitleSource.newValue === "local-model"
-        ? "local-model"
-        : "package";
+      settings.subtitleSource = normalizeSubtitleSource(
+        changes.subtitleSource.newValue
+      );
       resetLocalTranslation();
       changed = true;
     }
@@ -770,7 +665,6 @@
     if (changed) {
       applySubtitleAppearance();
       syncNativeSubtitlesVisibility();
-      currentCueKey = "";
       currentImportedSegmentKey = "";
       renderActiveCues();
     }

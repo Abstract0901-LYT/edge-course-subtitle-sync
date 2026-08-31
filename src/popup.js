@@ -1,10 +1,12 @@
 import { getCourseCatalog } from "./translation-project-store.js";
+import {
+  DEFAULT_SUBTITLE_SETTINGS,
+  normalizeSubtitleSource
+} from "./subtitle-settings.js";
 
-"use strict";
-
-const DEFAULT_SETTINGS = {
-  enabled: true,
-  subtitleSource: "package"
+const POPUP_SETTINGS = {
+  enabled: DEFAULT_SUBTITLE_SETTINGS.enabled,
+  subtitleSource: DEFAULT_SUBTITLE_SETTINGS.subtitleSource
 };
 
 const enabledToggle = document.querySelector("#enabled-toggle");
@@ -25,11 +27,9 @@ function isPackageSource() {
 }
 
 async function loadSettings() {
-  const stored = await chrome.storage.local.get(DEFAULT_SETTINGS);
+  const stored = await chrome.storage.local.get(POPUP_SETTINGS);
   enabledToggle.checked = stored.enabled !== false;
-  subtitleSourceSelect.value = stored.subtitleSource === "local-model"
-    ? "local-model"
-    : "package";
+  subtitleSourceSelect.value = normalizeSubtitleSource(stored.subtitleSource);
 }
 
 function selectedRecording() {
@@ -195,18 +195,12 @@ async function loadCatalog() {
 }
 
 enabledToggle.addEventListener("change", async () => {
-  await chrome.storage.local.set({
-    enabled: enabledToggle.checked,
-    showChinese: true,
-    showEnglish: true
-  });
+  await chrome.storage.local.set({ enabled: enabledToggle.checked });
 });
 
 subtitleSourceSelect.addEventListener("change", async () => {
   await chrome.storage.local.set({
-    subtitleSource: isPackageSource() ? "package" : "local-model",
-    showChinese: true,
-    showEnglish: true
+    subtitleSource: isPackageSource() ? "package" : "local-model"
   });
   renderSubtitleSourceState();
 });
@@ -266,18 +260,15 @@ recordingSelect.addEventListener("change", async () => {
 });
 
 openSettingsButton.addEventListener("click", async () => {
-  await chrome.runtime.sendMessage({
-    type: "ECST_OPEN_SETTINGS",
-    sourceTabId: Number.isInteger(activeTabId) ? activeTabId : null
-  });
+  await chrome.runtime.sendMessage({ type: "ECST_OPEN_SETTINGS" });
   window.close();
 });
 
 chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName !== "local" || !changes.subtitleSource) return;
-  subtitleSourceSelect.value = changes.subtitleSource.newValue === "local-model"
-    ? "local-model"
-    : "package";
+  subtitleSourceSelect.value = normalizeSubtitleSource(
+    changes.subtitleSource.newValue
+  );
   renderSubtitleSourceState();
 });
 

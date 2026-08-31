@@ -1,6 +1,5 @@
 export const SUBTITLE_SHARE_FORMAT = "ecst-recording";
 export const SUBTITLE_SHARE_FORMAT_VERSION = 1;
-export const MAX_SHARE_PACKAGE_BYTES = 20 * 1024 * 1024;
 
 function normalizeText(value) {
   return String(value || "").replace(/\s+/g, " ").trim();
@@ -149,6 +148,8 @@ export async function createSubtitleSharePackage({
   };
   return {
     ...candidate,
+    // 这是内容校验和，不是签名：它能发现传输或保存过程中的损坏，
+    // 但无法证明字幕包的来源，改动内容后重新计算即可通过校验。
     integrity: {
       algorithm: "SHA-256",
       contentHash: await sha256Hex(stableStringify(packageContent(candidate)))
@@ -197,13 +198,13 @@ export async function validateSubtitleSharePackage(candidate) {
     candidate.integrity?.algorithm !== "SHA-256" ||
     !/^[0-9a-f]{64}$/i.test(String(candidate.integrity?.contentHash || ""))
   ) {
-    throw new Error("字幕包缺少有效的完整性校验信息");
+    throw new Error("字幕包缺少有效的内容校验和");
   }
   const actualHash = await sha256Hex(
     stableStringify(packageContent(candidate))
   );
   if (actualHash !== String(candidate.integrity.contentHash).toLowerCase()) {
-    throw new Error("字幕包完整性校验失败，文件可能已损坏或被修改");
+    throw new Error("字幕包内容与自带校验和不一致，文件很可能在传输或保存过程中损坏");
   }
 
   return {
