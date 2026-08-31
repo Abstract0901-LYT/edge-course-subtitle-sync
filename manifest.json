@@ -9,14 +9,13 @@
     "activeTab"
   ],
   "host_permissions": [
-    "https://*.kaltura.com/*",
     "https://huggingface.co/*",
     "https://*.huggingface.co/*",
     "https://*.hf.co/*",
     "https://*.xethub.hf.co/*"
   ],
   "content_security_policy": {
-    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'self' https://*.kaltura.com https://huggingface.co https://*.huggingface.co https://*.hf.co https://*.xethub.hf.co"
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://*.xethub.hf.co"
   },
   "background": {
     "service_worker": "dist/background.js",
@@ -38,7 +37,7 @@
         "https://*.kaltura.com/*"
       ],
       "js": [
-        "src/content.js"
+        "dist/content.js"
       ],
       "css": [
         "src/content.css"

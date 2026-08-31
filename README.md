@@ -18,8 +18,8 @@
 - 英文字幕显示在上、中文字幕显示在下，中英文使用同一可调字号，并可分别设置颜色。
 - 插件弹窗提供课程、录像和字幕来源选择，并通过一个总开关控制双语字幕层。
 - 统一设置页依次提供课程管理、添加录像、字幕样式和本地 AI 工具。
-- 支持把完整翻译的单段录像导出为 `ECST-recording-v1` 最终字幕包，也可校验并导入到任意已创建课程后直接播放。
-- 中英文字幕默认同时显示；当前界面只保留整个字幕层的总开关，独立控制接口暂时保留。
+- 支持把完整翻译的单段录像导出为 `ECST-recording-v1` 最终字幕包，也可校验并导入到任意已创建课程后直接播放；字幕包自带 SHA-256 内容校验和，用于发现传输损坏。
+- 中英文字幕始终同时显示，由整个字幕层的总开关统一控制。
 - 可在“翻译好的字幕包”和“本地模型实时翻译”之间切换；前者使用当前标签页选择的录像，后者不要求选择录像。
 - 使用 Transformers.js、WASM 和量化 OPUS-MT 英中模型进行本地翻译。
 - 首次使用从 Hugging Face 下载公开模型文件，并缓存到扩展自己的浏览器存储中。
@@ -57,24 +57,25 @@
 ├─ pnpm-workspace.yaml
 ├─ vite.config.js
 ├─ ai-subtitle-tasks.html       # 统一设置页入口
-├─ translator-lab.html          # 保留的原实验页源文件
 ├─ popup.html
 ├─ offscreen.html                # 隐藏翻译运行环境入口
 ├─ 项目日志/                     # 按日期保存开发过程与阶段复盘
-├─ dist/                         # 构建后生成的后台、控制窗口与实验页
+├─ test/                         # 分句、分包与字幕包校验的单元测试
+├─ dist/                         # 构建后生成的内容脚本、后台与各页面
 └─ src/
    ├─ content.js                 # 字幕读取、双语显示、实时翻译与防串位
    ├─ content.css
+   ├─ subtitle-settings.js      # 字幕开关、字号与颜色的共用默认值和归一化
    ├─ extension-background.js   # 翻译队列、会话缓存与消息接口
    ├─ offscreen.js              # 后台与模型 Worker 之间的消息桥梁
-   ├─ translator-engine.js      # 后台和实验页共用的模型配置
+   ├─ translator-engine.js      # 后台与设置页共用的模型配置
    ├─ popup.js                  # 当前标签页的课程、录像、字幕来源与总开关
    ├─ popup.css
    ├─ translation-project-store.js # 课程、录像与旧数据迁移
    ├─ translation-task-packager.js # 时间戳分句、任务分包与结果校验
    ├─ settings.js               # 字幕来源、外观设置、恢复默认与实时预览
    ├─ settings.css
-   ├─ translator-lab.js         # 设置页中的本地模型实验交互
+   ├─ translator-lab.js         # 设置页中的本地模型交互
    ├─ translator-lab.css
    └─ translator-worker.js      # 模型下载、初始化和本地推理
 ```
@@ -97,7 +98,15 @@ pnpm install
 pnpm run build
 ```
 
-构建结果会写入 `dist/`。修改后台、控制窗口、统一设置页或 Worker 后，需要重新构建并在 Edge 扩展页面点击“重新加载”。
+构建会执行两次：一次打包后台、弹窗和统一设置页，一次把内容脚本单独打成经典脚本。结果全部写入 `dist/`。修改 `src/` 下任何文件后都需要重新构建，再在 Edge 扩展页面点击“重新加载”。
+
+运行单元测试：
+
+```text
+pnpm test
+```
+
+测试覆盖分句、任务分包、翻译结果校验、共享字幕包的导出与校验，以及字幕设置的归一化，不需要浏览器环境。
 
 ## 在 Edge 中加载
 
@@ -138,10 +147,11 @@ pnpm run package:extension
 
 ## 隐私与安全
 
-- 扩展只为公开模型下载声明 Hugging Face 相关域名权限，不申请访问任意网站的网络权限。
+- 扩展只为公开模型下载声明 Hugging Face 相关域名权限，不申请访问任意网站的网络权限，也不主动读取课程页面上的下载链接。
 - 模型文件来自公开的 `onnx-community/opus-mt-en-zh` 仓库；翻译文本在本机 WASM 运行时中处理。
 - 本地模型模式只读取播放器当前英文 cue，不读取视频或音频数据。
 - 课程、录像、时间轴、任务包和已导入译文保存在扩展 IndexedDB 中；本地模型的短期译文缓存保存在 `chrome.storage.session` 中，关闭 Edge 后自动清除。
+- 共享字幕包中的 `integrity.contentHash` 是内容校验和而不是签名：它能发现文件损坏，但不能证明来源，只应导入自己信任的人提供的字幕包。
 - 字幕开关、字幕来源、字号和颜色保存在扩展本地设置中。
 
 ## 已知限制

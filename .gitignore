@@ -24,3 +24,5 @@ Thumbs.db
 /dist/
 /.pnpm-store/
 /release/
+
+/.claude

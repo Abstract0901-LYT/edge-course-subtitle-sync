@@ -4,9 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vite build",
+    "build": "vite build && vite build --mode content",
     "dev": "vite",
-    "package:extension": "vite build && node scripts/prepare-extension-package.mjs"
+    "test": "node --test \"test/**/*.test.js\"",
+    "package:extension": "pnpm run build && node scripts/prepare-extension-package.mjs"
   },
   "dependencies": {
     "@huggingface/transformers": "3.8.1",

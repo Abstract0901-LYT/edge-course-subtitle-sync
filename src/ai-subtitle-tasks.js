@@ -16,20 +16,13 @@ import {
   updateRecordingDetails
 } from "./translation-project-store.js";
 import {
-  MAX_SHARE_PACKAGE_BYTES,
   createRecordingProjectFromSharePackage,
   createSubtitleSharePackage,
   validateSubtitleSharePackage
 } from "./subtitle-share-package.js";
 
-"use strict";
-
-const MAX_FILE_BYTES = 20 * 1024 * 1024;
-const query = new URLSearchParams(window.location.search);
-const sourceTabIdText = query.get("sourceTabId");
-const sourceTabId = sourceTabIdText && /^\d+$/.test(sourceTabIdText)
-  ? Number(sourceTabIdText)
-  : Number.NaN;
+// 所有由用户挑选、随后会被整体读入内存解析的 JSON 都受这个上限保护。
+const MAX_IMPORT_FILE_BYTES = 20 * 1024 * 1024;
 
 const sourceFileWarning = document.querySelector("#source-file-warning");
 const courseSelect = document.querySelector("#course-select");
@@ -318,7 +311,7 @@ async function exportRecordingSharePackage(recording) {
 
 async function importSharedSubtitlePackage(file) {
   if (!file) throw new Error("没有选择共享字幕包");
-  if (file.size > MAX_SHARE_PACKAGE_BYTES) {
+  if (file.size > MAX_IMPORT_FILE_BYTES) {
     throw new Error("共享字幕包超过 20 MB 安全上限");
   }
   let candidate;
@@ -496,7 +489,7 @@ function prepareNewRecording() {
 
 async function readManualFile(file) {
   if (!file) throw new Error("没有选择文件");
-  if (file.size > MAX_FILE_BYTES) throw new Error("文件超过 20 MB 安全上限");
+  if (file.size > MAX_IMPORT_FILE_BYTES) throw new Error("文件超过 20 MB 安全上限");
   const sourceText = await file.text();
   let records;
   try {
@@ -562,6 +555,7 @@ async function saveGeneratedResult(result) {
     "未命名录像";
   const project = {
     createdAt: keepTranslations ? previous.createdAt : new Date().toISOString(),
+    segmentationVersion: result.source.segmentationVersion,
     source: result.source,
     timeline: result.timeline,
     batches: result.batches,
@@ -593,21 +587,6 @@ async function saveGeneratedResult(result) {
   return stored;
 }
 
-async function buildFromAutomaticDownload() {
-  // 未来自动来源接口：当前版本没有可见入口，也不会主动收集附件地址。
-  if (!Number.isInteger(sourceTabId)) {
-    throw new Error("没有关联的课程标签页，请返回课程页面后从插件弹窗重新打开设置");
-  }
-  const response = await chrome.runtime.sendMessage({
-    type: "ECST_BUILD_AI_TASKS",
-    sourceTabId
-  });
-  if (!response?.ok || !response.result) {
-    throw new Error(response?.error || "插件后台没有返回任务包");
-  }
-  return response.result;
-}
-
 async function importTranslationResults(files) {
   const recording = currentRecording();
   if (!recording) throw new Error("当前没有可接收译文的录像");
@@ -620,7 +599,7 @@ async function importTranslationResults(files) {
 
   for (const file of selectedFiles) {
     try {
-      if (file.size > MAX_FILE_BYTES) throw new Error("文件超过 20 MB 安全上限");
+      if (file.size > MAX_IMPORT_FILE_BYTES) throw new Error("文件超过 20 MB 安全上限");
       let resultPackage;
       try {
         resultPackage = JSON.parse(await file.text());
@@ -663,115 +642,6 @@ async function importTranslationResults(files) {
     replaced ? `更新 ${replaced} 包` : "",
     failures.length ? `失败 ${failures.length} 个：${failures.slice(0, 2).join("；")}` : ""
   ].filter(Boolean).join("；");
-}
-
-async function importResultsAcrossRecordings(files) {
-  // 未来跨录像批量导入接口：当前版本仅开放当前录像的多文件导入。
-  const selectedFiles = Array.from(files || []);
-  if (selectedFiles.length === 0) {
-    throw new Error("没有选择翻译结果文件");
-  }
-
-  const taskIndex = new Map();
-  for (const recording of catalog.recordings) {
-    for (const batch of recording.batches || []) {
-      const taskId = batch.taskPackage?.taskId;
-      if (!taskId) continue;
-      const matches = taskIndex.get(taskId) || [];
-      matches.push({ recording, batch });
-      taskIndex.set(taskId, matches);
-    }
-  }
-
-  const nextResultsByRecording = new Map();
-  const changedRecordingIds = new Set();
-  const failures = [];
-  let added = 0;
-  let replaced = 0;
-
-  for (const file of selectedFiles) {
-    try {
-      if (file.size > MAX_FILE_BYTES) {
-        throw new Error("文件超过 20 MB 安全上限");
-      }
-      let resultPackage;
-      try {
-        resultPackage = JSON.parse(await file.text());
-      } catch {
-        throw new Error("不是有效的 JSON");
-      }
-      const taskId = String(resultPackage?.taskId || "");
-      if (!taskId) {
-        throw new Error("缺少 taskId");
-      }
-      const matches = taskIndex.get(taskId) || [];
-      if (matches.length === 0) {
-        throw new Error("没有找到包含此 taskId 的录像");
-      }
-      if (matches.length > 1) {
-        const names = [...new Set(
-          matches.map(({ recording }) => recording.title)
-        )].slice(0, 3);
-        throw new Error(`taskId 同时属于多段录像：${names.join("、")}`);
-      }
-
-      const { recording, batch } = matches[0];
-      const normalized = validateTranslationResultPackage(
-        batch.taskPackage,
-        resultPackage
-      );
-      let nextResults = nextResultsByRecording.get(recording.id);
-      if (!nextResults) {
-        nextResults = { ...(recording.translationResults || {}) };
-        nextResultsByRecording.set(recording.id, nextResults);
-      }
-      if (nextResults[normalized.taskId]) replaced += 1;
-      else added += 1;
-      nextResults[normalized.taskId] = {
-        fileName: file.name,
-        importedAt: new Date().toISOString(),
-        resultPackage: normalized
-      };
-      changedRecordingIds.add(recording.id);
-    } catch (error) {
-      failures.push(`${file.name}：${error.message}`);
-    }
-  }
-
-  for (const recordingId of changedRecordingIds) {
-    const recording = catalog.recordings.find(
-      (item) => item.id === recordingId
-    );
-    await saveTranslationRecording(
-      {
-        ...recording,
-        translationResults: nextResultsByRecording.get(recordingId)
-      },
-      { makeCurrent: false }
-    );
-  }
-
-  if (changedRecordingIds.size > 0) {
-    await notifyProjectUpdated();
-    await refreshCatalog(selectedCourseId, selectedRecordingId);
-    const selected = currentRecording();
-    if (selected) {
-      renderResult(selected);
-    }
-  }
-
-  const summary = [
-    `已检查 ${selectedFiles.length} 个文件`,
-    changedRecordingIds.size
-      ? `更新 ${changedRecordingIds.size} 段录像`
-      : "没有录像被更新",
-    added ? `新增 ${added} 包` : "",
-    replaced ? `替换 ${replaced} 包` : "",
-    failures.length
-      ? `失败 ${failures.length} 个：${failures.slice(0, 3).join("；")}`
-      : ""
-  ].filter(Boolean).join("；");
-  courseManagerStatus.textContent = summary;
 }
 
 newCourseButton.addEventListener("click", async () => {

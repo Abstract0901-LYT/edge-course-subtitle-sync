@@ -1,14 +1,16 @@
-"use strict";
+import {
+  DEFAULT_SUBTITLE_SETTINGS,
+  normalizeSubtitleColor,
+  normalizeSubtitleFontSize,
+  normalizeSubtitleSource
+} from "./subtitle-settings.js";
 
 const DEFAULT_APPEARANCE = Object.freeze({
-  subtitleFontSize: 28,
-  englishSubtitleColor: "#f2f5ff",
-  chineseSubtitleColor: "#ffffff"
+  subtitleFontSize: DEFAULT_SUBTITLE_SETTINGS.subtitleFontSize,
+  englishSubtitleColor: DEFAULT_SUBTITLE_SETTINGS.englishSubtitleColor,
+  chineseSubtitleColor: DEFAULT_SUBTITLE_SETTINGS.chineseSubtitleColor
 });
-const DEFAULT_SUBTITLE_SOURCE = "package";
 
-const MIN_FONT_SIZE = 16;
-const MAX_FONT_SIZE = 48;
 const fontSizeInput = document.querySelector("#subtitle-font-size");
 const fontSizeOutput = document.querySelector("#subtitle-font-size-output");
 const englishColorInput = document.querySelector("#english-subtitle-color");
@@ -25,31 +27,14 @@ const extensionStorageAvailable = Boolean(globalThis.chrome?.storage?.local);
 
 let saveTimer = 0;
 
-function normalizeFontSize(value) {
-  const number = Number(value);
-  if (!Number.isFinite(number)) {
-    return DEFAULT_APPEARANCE.subtitleFontSize;
-  }
-  return Math.round(Math.min(MAX_FONT_SIZE, Math.max(MIN_FONT_SIZE, number)));
-}
-
-function normalizeColor(value, fallback) {
-  const text = String(value || "").trim().toLowerCase();
-  return /^#[0-9a-f]{6}$/.test(text) ? text : fallback;
-}
-
-function normalizeSubtitleSource(value) {
-  return value === "local-model" ? "local-model" : "package";
-}
-
 function getInputAppearance() {
   return {
-    subtitleFontSize: normalizeFontSize(fontSizeInput.value),
-    englishSubtitleColor: normalizeColor(
+    subtitleFontSize: normalizeSubtitleFontSize(fontSizeInput.value),
+    englishSubtitleColor: normalizeSubtitleColor(
       englishColorInput.value,
       DEFAULT_APPEARANCE.englishSubtitleColor
     ),
-    chineseSubtitleColor: normalizeColor(
+    chineseSubtitleColor: normalizeSubtitleColor(
       chineseColorInput.value,
       DEFAULT_APPEARANCE.chineseSubtitleColor
     )
@@ -57,12 +42,12 @@ function getInputAppearance() {
 }
 
 function renderAppearance(appearance) {
-  const fontSize = normalizeFontSize(appearance.subtitleFontSize);
-  const englishColor = normalizeColor(
+  const fontSize = normalizeSubtitleFontSize(appearance.subtitleFontSize);
+  const englishColor = normalizeSubtitleColor(
     appearance.englishSubtitleColor,
     DEFAULT_APPEARANCE.englishSubtitleColor
   );
-  const chineseColor = normalizeColor(
+  const chineseColor = normalizeSubtitleColor(
     appearance.chineseSubtitleColor,
     DEFAULT_APPEARANCE.chineseSubtitleColor
   );
@@ -121,9 +106,7 @@ chineseColorInput.addEventListener("input", handleAppearanceInput);
 subtitleSourceInput?.addEventListener("change", async () => {
   if (!extensionStorageAvailable) return;
   await chrome.storage.local.set({
-    subtitleSource: normalizeSubtitleSource(subtitleSourceInput.value),
-    showChinese: true,
-    showEnglish: true
+    subtitleSource: normalizeSubtitleSource(subtitleSourceInput.value)
   });
   setSaveState("ready", "已保存", "字幕来源已同步到插件弹窗");
 });
@@ -160,7 +143,7 @@ if (extensionStorageAvailable) {
 
   chrome.storage.local.get({
     ...DEFAULT_APPEARANCE,
-    subtitleSource: DEFAULT_SUBTITLE_SOURCE
+    subtitleSource: DEFAULT_SUBTITLE_SETTINGS.subtitleSource
   }).then((stored) => {
     renderAppearance(stored);
     setSaveState("ready", "自动保存");

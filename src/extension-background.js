@@ -1,36 +1,21 @@
-import {
-  createTranslationTaskBatches,
-  validateTranscriptRecords
-} from "./translation-task-packager.js";
-import {
-  getRecording
-} from "./translation-project-store.js";
+import { getRecording } from "./translation-project-store.js";
 import { getCanonicalSubtitleSegments } from "./subtitle-share-package.js";
+import {
+  DEFAULT_SUBTITLE_SETTINGS,
+  normalizeSubtitleColor,
+  normalizeSubtitleFontSize,
+  normalizeSubtitleSource
+} from "./subtitle-settings.js";
 
 const CACHE_STORAGE_KEY = "ecstTranslationCacheV1";
 const OFFSCREEN_DOCUMENT_PATH = "dist/offscreen.html";
-const AI_TASK_PAGE_PATH = "dist/ai-subtitle-tasks.html";
 const MAX_CACHE_ENTRIES = 800;
-const MAX_TRANSCRIPT_BYTES = 20 * 1024 * 1024;
-const ATTACHMENT_CANDIDATE_TTL_MS = 2 * 60 * 60 * 1000;
 const PLAYBACK_SELECTIONS_KEY = "ecstTabPlaybackSelectionsV1";
 const LAST_PLAYBACK_SELECTION_KEY = "ecstLastPlaybackSelectionV1";
-const DEFAULT_SETTINGS = {
-  enabled: true,
-  showChinese: true,
-  showEnglish: true,
-  subtitleSource: "package",
-  subtitleFontSize: 28,
-  englishSubtitleColor: "#f2f5ff",
-  chineseSubtitleColor: "#ffffff"
-};
-const MIN_SUBTITLE_FONT_SIZE = 16;
-const MAX_SUBTITLE_FONT_SIZE = 48;
 
 const translationCache = new Map();
 const pendingByText = new Map();
 const translationQueue = [];
-const attachmentCandidatesByTab = new Map();
 let cacheLoadedPromise = null;
 let processingQueue = false;
 let jobSequence = 0;
@@ -53,7 +38,7 @@ function serializeError(error) {
   return error instanceof Error ? `${error.name}: ${error.message}` : String(error);
 }
 
-async function getImportedSubtitleProject(project) {
+function getImportedSubtitleProject(project) {
   if (!project || !Array.isArray(project.timeline)) {
     return null;
   }
@@ -156,12 +141,7 @@ async function clearTabPlaybackSelection(tabId) {
   await chrome.storage.local.set({ ecstTranslationProjectEpoch: Date.now() });
 }
 
-// 为未来的标题、时长或用户历史自动选择预留统一入口。
-async function resolveAutomaticPlaybackSelection(_context) {
-  return null;
-}
-
-async function resolvePlaybackRecording(tabId, context = {}) {
+async function resolvePlaybackRecording(tabId) {
   const manualSelection = await getTabPlaybackSelection(tabId);
   if (manualSelection?.recordingId) {
     const recording = await getRecording(manualSelection.recordingId);
@@ -170,202 +150,7 @@ async function resolvePlaybackRecording(tabId, context = {}) {
     }
     await removeTabPlaybackSelection(tabId);
   }
-  return resolveAutomaticPlaybackSelection({ tabId, ...context });
-}
-
-function isAllowedKalturaAttachmentUrl(rawUrl) {
-  try {
-    const url = new URL(String(rawUrl || ""));
-    return url.protocol === "https:" &&
-      url.hostname.endsWith(".kaltura.com") &&
-      url.pathname.includes("/attachment_attachmentasset/action/serve/") &&
-      url.searchParams.has("ks");
-  } catch {
-    return false;
-  }
-}
-
-function normalizeAttachmentCandidate(candidate) {
-  if (!isAllowedKalturaAttachmentUrl(candidate?.url)) {
-    return null;
-  }
-
-  return {
-    url: String(candidate.url),
-    entryId: String(candidate.entryId || "").slice(0, 80),
-    attachmentId: String(candidate.attachmentId || "").slice(0, 80),
-    nearbyText: String(candidate.nearbyText || "").slice(0, 240),
-    frameTitle: String(candidate.frameTitle || "").slice(0, 160)
-  };
-}
-
-function registerAttachmentCandidates(sender, candidates) {
-  const tabId = sender.tab?.id;
-  if (!Number.isInteger(tabId)) {
-    throw new Error("无法确认附件所属的课程标签页");
-  }
-
-  const normalized = Array.isArray(candidates)
-    ? candidates.map(normalizeAttachmentCandidate).filter(Boolean)
-    : [];
-  const frameId = Number.isInteger(sender.frameId) ? sender.frameId : 0;
-  let tabEntry = attachmentCandidatesByTab.get(tabId);
-
-  if (!tabEntry) {
-    tabEntry = new Map();
-    attachmentCandidatesByTab.set(tabId, tabEntry);
-  }
-
-  tabEntry.set(frameId, {
-    updatedAt: Date.now(),
-    candidates: normalized
-  });
-}
-
-function getAttachmentCandidates(tabId) {
-  const tabEntry = attachmentCandidatesByTab.get(tabId);
-  if (!tabEntry) {
-    return [];
-  }
-
-  const now = Date.now();
-  const candidates = [];
-  const seenUrls = new Set();
-
-  for (const [frameId, frameEntry] of tabEntry.entries()) {
-    if (now - frameEntry.updatedAt > ATTACHMENT_CANDIDATE_TTL_MS) {
-      tabEntry.delete(frameId);
-      continue;
-    }
-
-    for (const candidate of frameEntry.candidates) {
-      if (!seenUrls.has(candidate.url)) {
-        seenUrls.add(candidate.url);
-        candidates.push(candidate);
-      }
-    }
-  }
-
-  if (tabEntry.size === 0) {
-    attachmentCandidatesByTab.delete(tabId);
-  }
-
-  return candidates.sort((left, right) => {
-    const score = (candidate) => {
-      const text = `${candidate.nearbyText} ${candidate.frameTitle}`;
-      if (/\bjson\b/i.test(text)) {
-        return 100;
-      }
-      if (/transcript|caption|字幕|转录/i.test(text)) {
-        return 50;
-      }
-      if (/\btxt\b/i.test(text)) {
-        return -20;
-      }
-      return 0;
-    };
-    return score(right) - score(left);
-  });
-}
-
-function getResponseFileName(response, candidate) {
-  const disposition = response.headers.get("content-disposition") || "";
-  const utf8Match = disposition.match(/filename\*=UTF-8''([^;]+)/i);
-  const plainMatch = disposition.match(/filename="?([^";]+)"?/i);
-  const encodedName = utf8Match?.[1] || plainMatch?.[1] || "";
-
-  if (encodedName) {
-    try {
-      return decodeURIComponent(encodedName);
-    } catch {
-      return encodedName;
-    }
-  }
-
-  const nearbyFileName = candidate.nearbyText.match(/[^\\/:*?"<>|\s]+\.json\b/i)?.[0];
-  return nearbyFileName || `${candidate.entryId || "课程字幕"}.json`;
-}
-
-async function fetchTranscriptCandidate(candidate) {
-  const response = await fetch(candidate.url, {
-    cache: "no-store",
-    credentials: "omit",
-    redirect: "follow"
-  });
-
-  if (!response.ok) {
-    throw new Error(`下载返回 HTTP ${response.status}`);
-  }
-
-  const declaredLength = Number(response.headers.get("content-length"));
-  if (Number.isFinite(declaredLength) && declaredLength > MAX_TRANSCRIPT_BYTES) {
-    throw new Error("候选附件超过 20 MB 安全上限");
-  }
-
-  const body = await response.text();
-  const bodyBytes = new TextEncoder().encode(body).byteLength;
-  if (bodyBytes > MAX_TRANSCRIPT_BYTES) {
-    throw new Error("候选附件超过 20 MB 安全上限");
-  }
-
-  let records;
-  try {
-    records = JSON.parse(body);
-  } catch {
-    throw new Error("附件不是 JSON");
-  }
-
-  validateTranscriptRecords(records);
-  return {
-    records,
-    sourceText: body,
-    originalFileName: getResponseFileName(response, candidate)
-  };
-}
-
-async function buildTasksFromRegisteredAttachments(tabId) {
-  const candidates = getAttachmentCandidates(tabId);
-  if (candidates.length === 0) {
-    throw new Error("当前课程页面还没有发现官网 JSON 下载链接，请先打开官网的转录文件下载区域，或使用手动上传");
-  }
-
-  const failures = [];
-  for (const candidate of candidates) {
-    try {
-      const transcript = await fetchTranscriptCandidate(candidate);
-      const result = await createTranslationTaskBatches(transcript.records, {
-        originalFileName: transcript.originalFileName,
-        sourceText: transcript.sourceText
-      });
-      return {
-        ...result,
-        detectedAttachment: {
-          entryId: candidate.entryId,
-          attachmentId: candidate.attachmentId,
-          label: candidate.nearbyText || candidate.frameTitle || "官网转录附件"
-        }
-      };
-    } catch (error) {
-      failures.push({
-        attachmentId: candidate.attachmentId || "未知附件",
-        reason: serializeError(error)
-      });
-    }
-  }
-
-  const details = failures
-    .slice(0, 3)
-    .map((failure) => `${failure.attachmentId}：${failure.reason}`)
-    .join("；");
-  throw new Error(`已检查 ${candidates.length} 个候选附件，但没有找到有效的单词时间戳 JSON${details ? `（${details}）` : ""}`);
-}
-
-async function openAiTaskPage(sourceTabId) {
-  const pageUrl = new URL(chrome.runtime.getURL(AI_TASK_PAGE_PATH));
-  if (Number.isInteger(sourceTabId)) {
-    pageUrl.searchParams.set("sourceTabId", String(sourceTabId));
-  }
-  await chrome.tabs.create({ url: pageUrl.href });
+  return null;
 }
 
 async function ensureOffscreenDocument() {
@@ -508,37 +293,20 @@ async function clearTranslationCache() {
 }
 
 async function getSettings() {
-  const stored = await chrome.storage.local.get(DEFAULT_SETTINGS);
+  const stored = await chrome.storage.local.get(DEFAULT_SUBTITLE_SETTINGS);
   return {
     enabled: stored.enabled !== false,
-    showChinese: true,
-    showEnglish: true,
-    subtitleSource: stored.subtitleSource === "local-model"
-      ? "local-model"
-      : "package",
+    subtitleSource: normalizeSubtitleSource(stored.subtitleSource),
     subtitleFontSize: normalizeSubtitleFontSize(stored.subtitleFontSize),
     englishSubtitleColor: normalizeSubtitleColor(
       stored.englishSubtitleColor,
-      DEFAULT_SETTINGS.englishSubtitleColor
+      DEFAULT_SUBTITLE_SETTINGS.englishSubtitleColor
     ),
     chineseSubtitleColor: normalizeSubtitleColor(
       stored.chineseSubtitleColor,
-      DEFAULT_SETTINGS.chineseSubtitleColor
+      DEFAULT_SUBTITLE_SETTINGS.chineseSubtitleColor
     )
   };
-}
-
-function normalizeSubtitleFontSize(value) {
-  const number = Number(value);
-  if (!Number.isFinite(number)) {
-    return DEFAULT_SETTINGS.subtitleFontSize;
-  }
-  return Math.round(Math.min(MAX_SUBTITLE_FONT_SIZE, Math.max(MIN_SUBTITLE_FONT_SIZE, number)));
-}
-
-function normalizeSubtitleColor(value, fallback) {
-  const text = String(value || "").trim().toLowerCase();
-  return /^#[0-9a-f]{6}$/.test(text) ? text : fallback;
 }
 
 function enqueueTranslation(text, priority = "prefetch") {
@@ -620,11 +388,7 @@ async function translateWithCache(text, priority) {
 }
 
 chrome.runtime.onInstalled.addListener(async () => {
-  await chrome.storage.local.set({
-    ...await getSettings(),
-    showChinese: true,
-    showEnglish: true
-  });
+  await chrome.storage.local.set(await getSettings());
 });
 
 chrome.tabs.onRemoved.addListener((tabId) => {
@@ -639,12 +403,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   const type = message?.type;
 
   void (async () => {
-    if (type === "ECST_REGISTER_ATTACHMENT_CANDIDATES") {
-      registerAttachmentCandidates(sender, message.candidates);
-      sendResponse({ ok: true });
-      return;
-    }
-
     if (type === "ECST_TRANSLATE") {
       const text = normalizeText(message.text);
       if (!text) {
@@ -663,11 +421,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (type === "ECST_GET_IMPORTED_SUBTITLES") {
       const tabId = sender.tab?.id;
       const resolved = Number.isInteger(tabId)
-        ? await resolvePlaybackRecording(tabId, message.context)
+        ? await resolvePlaybackRecording(tabId)
         : null;
       sendResponse({
         ok: true,
-        project: await getImportedSubtitleProject(resolved?.recording),
+        project: getImportedSubtitleProject(resolved?.recording),
         selection: resolved?.selection || null,
         matchState: resolved?.recording ? "selected" : "needs-selection"
       });
@@ -725,52 +483,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 
     if (type === "ECST_OPEN_SETTINGS") {
-      if (Number.isInteger(message.sourceTabId)) {
-        await openAiTaskPage(message.sourceTabId);
-      } else {
-        await chrome.runtime.openOptionsPage();
-      }
-      sendResponse({ ok: true });
-      return;
-    }
-
-    if (type === "ECST_OPEN_LAB") {
+      // options_ui 已声明 open_in_tab，openOptionsPage 会复用已经打开的设置页。
       await chrome.runtime.openOptionsPage();
       sendResponse({ ok: true });
-      return;
-    }
-
-    if (type === "ECST_OPEN_AI_TASKS") {
-      await openAiTaskPage(Number.isInteger(message.sourceTabId) ? message.sourceTabId : null);
-      sendResponse({ ok: true });
-      return;
-    }
-
-    if (type === "ECST_GET_AI_TASK_STATUS") {
-      const tabId = Number(message.sourceTabId);
-      const candidates = Number.isInteger(tabId)
-        ? getAttachmentCandidates(tabId)
-        : [];
-      sendResponse({
-        ok: true,
-        candidateCount: candidates.length,
-        labels: candidates
-          .map((candidate) => candidate.nearbyText || candidate.frameTitle)
-          .filter(Boolean)
-          .slice(0, 5)
-      });
-      return;
-    }
-
-    if (type === "ECST_BUILD_AI_TASKS") {
-      const tabId = Number(message.sourceTabId);
-      if (!Number.isInteger(tabId)) {
-        throw new Error("没有可用的课程标签页，请返回课程页面后重新打开本页面");
-      }
-      sendResponse({
-        ok: true,
-        result: await buildTasksFromRegisteredAttachments(tabId)
-      });
       return;
     }
 
